@@ -1,8 +1,8 @@
 # Pump Wrapped
 
-Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. The **Battle** page (`/#battle`, a tab in the top bar) puts two wallets' years side by side and scores them. Read-only: no wallet connect, nothing to sign.
+Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. The **Battle** page (`/#battle`, a tab in the top bar) puts two wallets' years side by side, scores them, and makes a card and a link to share. Read-only: no wallet connect, nothing to sign.
 
-Not affiliated with pump.fun; the footer says so in one line.
+This is an unofficial fan tool, not affiliated with pump.fun. pump.fun has its own Pump Wrapped, so the page says "unofficial" under the search box, in the footer and on the link preview. Keep those lines.
 
 The pages are plain files that GitHub Pages serves at your domain. The `api` folder runs on Vercel and reads wallets for the pages. Both come from this one repository.
 
@@ -17,21 +17,27 @@ Keep every file where it is.
 | `engine.js` | The maths that turns a wallet's trades into the wrap |
 | `api/profile.js`, `api/txs.js`, `api/tokens.js` | The server on Vercel: the pump.fun profile, the year's transactions, and prices |
 | `lib/` | Shared server code for the `api` folder |
-| `vercel.json`, `package.json`, `.vercelignore` | Vercel's settings. There's nothing to install |
-| `.nojekyll` | Tells GitHub Pages to serve the files exactly as they are, instead of turning this README into the home page |
+| `api/health.js` | Opens as `/api/health` on your Vercel link: shows the server is running and whether the Helius key is set |
+| `logo.svg`, `icon.svg`, `icon.png` | The logo: on its own, and on a dark tile (the browser tab icon; `icon.png` is 512 px, for your X profile picture) |
+| `og.png` | The picture X and Discord show when someone posts the site's link |
+| `vercel.json`, `package.json` | Vercel's settings. There's nothing to install |
 | `CNAME` | Your domain. GitHub makes this file when you save the domain under **Settings**, **Pages**. Keep it |
-| `server.js`, `test/` | For running it on your own computer, and the tests (`test/sample.js` is a made-up wallet they use). Not used online |
+| `test/` | The tests, a made-up wallet they use (`test/sample.js`), and `test/local.js` for running the site on your own computer. Not used online |
+
+**Never put a file named `server.js` (or `index.js`) at the top of the repository.** Vercel treats it as the whole app, stops running the `api` folder, and every address answers "500 FUNCTION_INVOCATION_FAILED".
 
 ## Put it online
 
 GitHub Pages serves the pages. Vercel runs the `api` folder. Menu names on these sites change now and then, so a label may differ slightly.
 
-1. **Upload the files.** In the repository, open **Add file**, **Upload files**, and drag in every file plus the `api`, `lib` and `test` folders (drag the folders themselves, so GitHub keeps them as folders). Commit. If the repository still has a `public` folder or a `sample.js` at the top from an earlier version, delete them (open the file or folder, then the **…** menu, **Delete**): the old pages in them are still reachable otherwise. Don't delete `CNAME`.
+1. **Upload the files.** In the repository, open **Add file**, **Upload files**, and drag in every file plus the `api`, `lib` and `test` folders (drag the folders themselves, so GitHub keeps them as folders). Commit.
+   Then delete what earlier versions left behind (uploading never deletes): `server.js` at the top (this one breaks the server, see above), `sample.js` at the top, and the `public` folder. Open the file or folder, then the **…** menu, **Delete**. Don't delete `CNAME`.
 2. **GitHub Pages.** **Settings**, **Pages**, **Deploy from a branch**, `main`, `/ (root)`. If your domain was showing this README, this is already set.
 3. **Vercel.** On <https://vercel.com>: **Add New**, **Project**, and import the same repository. Leave the framework as **Other** and every build setting empty. **Deploy**.
 4. **The Helius key.** In the Vercel project: **Settings**, **Environment Variables**, add `HELIUS_API_KEY` with your key from <https://dashboard.helius.dev>. Then **Deployments**, the newest one, the **…** menu, **Redeploy**.
-5. **Check the server.** Your Vercel link is on the project's page under **Domains**. `pumpwrapped.vercel.app` belongs to someone else's project, so yours will look more like `pumpwrapped-abc123.vercel.app`. Open it with `/api/profile?user=` and any pump.fun username after it, for example `https://pumpwrapped-abc123.vercel.app/api/profile?user=alon`. You should see a short block of text that includes that user's `wallet`. The Vercel link on its own also shows the whole site with lookups working.
-6. **Connect the pages to the server.** On GitHub, open `index.html`, click the pencil, and put your Vercel link between the quotes on the `api:` line near the top, like `api: 'https://pumpwrapped-abc123.vercel.app'` (your own link). Commit. About a minute later, lookups work on your domain.
+5. **Check the server.** Your Vercel link is on the project's page under **Domains** (this project's is `https://pumpwrapped-rho.vercel.app`). Open it with `/api/health` on the end: `https://pumpwrapped-rho.vercel.app/api/health`. You should see `"ok":true` and `"helius":true`. If `helius` is `false`, the key from step 4 is missing or you haven't redeployed since adding it. If you see "500 FUNCTION_INVOCATION_FAILED", there's still a `server.js` at the top of the repository: delete it.
+   To check a username lookup, open `/api/profile?user=` with a real pump.fun username after it. You should see a short block of text that includes that user's `wallet`.
+6. **Connect the pages to the server.** `index.html` already has this project's Vercel link on the `api:` line near the top. If the link under **Domains** ever changes, open `index.html` on GitHub, click the pencil, and put the new one between the quotes. Commit. About a minute later, lookups work on your domain.
 
 Keep the Helius key in Vercel only. Never put it in a file, in the page, or in a chat.
 
@@ -62,14 +68,16 @@ To update the site later, upload the changed files the same way. GitHub Pages an
 
 | Setting | What it does |
 | --- | --- |
-| `api` | Your Vercel link. Needed on GitHub Pages; leave it empty when the page itself is on Vercel |
+| `api` | Your Vercel link. Needed on GitHub Pages, and set to this project's link already |
 | `brand`, `year` | The name and year shown everywhere, including the share card |
 | `site` | Your address for the share text. Set to `https://pumpwrapped.site` |
 | `xUrl` | Shows an X link in the top bar when set |
 | `coin.ca`, `coin.symbol` | Paste a contract address to show the coin block with **Copy CA** and **Buy on pump.fun** |
 | `maxTx`, `maxCoins` | How much of a very active wallet to read and price |
 
-Share links work as `https://pumpwrapped.site/?u=username`, and `https://pumpwrapped.site/#battle` opens the Battle page.
+Share links work as `https://pumpwrapped.site/?u=username`. `https://pumpwrapped.site/#battle` opens the Battle page, and `https://pumpwrapped.site/?a=one&b=two#battle` runs that fight straight away (the address bar shows this link after every fight).
+
+The address in `og:image` and `og:url` near the top of `index.html` is `https://pumpwrapped.site`. Change it there if the domain changes.
 
 ## Where the data comes from
 
@@ -90,8 +98,10 @@ Each page of 100 transactions is one Helius Enhanced Transactions request, which
 ## On your own computer
 
 ```
-HELIUS_API_KEY=your_key node server.js      # http://localhost:3000
-npm test                                    # 18 tests
+HELIUS_API_KEY=your_key node test/local.js  # http://localhost:3000
+npm test                                    # 20 tests
 ```
 
-The tests cover the profit and loss rules (round trips, average cost, dead coins, airdrops, transfers, stablecoins, left on the table) and the three API routes against canned pump.fun, Helius and DexScreener answers.
+On your own computer the page calls the local server by itself, whatever the `api` setting says.
+
+The tests cover the profit and loss rules (round trips, average cost, dead coins, airdrops, transfers, stablecoins, left on the table), the API routes against canned pump.fun, Helius and DexScreener answers, and that nothing at the top of the project is named like a server.

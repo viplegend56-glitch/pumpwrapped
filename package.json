@@ -1,11 +1,13 @@
 {
   "name": "pump-wrapped",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Pump Wrapped: the pages on GitHub Pages, the api folder on Vercel. Nothing to install.",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
-    "start": "node server.js",
+    "start": "node test/local.js",
     "test": "node --test \"test/*.test.js\""
   }
 }

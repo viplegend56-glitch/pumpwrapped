@@ -8,9 +8,11 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var SITE = (C.site || (location.origin + location.pathname)).replace(/\/$/, '');
-  // Where the API runs. Empty = this same address (Vercel, or node server.js).
+  // Where the API runs. Empty = this same address. On your own computer (node test/local.js)
+  // and on the Vercel link itself, the API is always at the same address as the page.
   var API = String(C.api || '').trim().replace(/\/+$/, '');
   if (API && !/^https?:\/\//i.test(API)) API = 'https://' + API;
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /\.vercel\.app$/.test(location.hostname)) API = '';
 
   /* ---------- formatting ---------- */
   var nf = new Intl.NumberFormat('en-US');
@@ -45,8 +47,11 @@
     helius_busy: 'Too many wraps at once. Give it a minute and try again.',
     helius_error: 'Couldn’t read the chain just now. Try again in a minute.',
     offline: 'Couldn\u2019t reach the wallet reader. Try again in a minute.',
+    server_down: 'The wallet reader is down right now. Try again in a few minutes.',
     no_api: 'Lookups aren\u2019t switched on yet. Check back soon.',
     empty: 'No trades found for this wallet in ' + C.year + '. Check the username, or paste the wallet you actually trade from.',
+    need_two: 'Enter two players: a pump.fun username or a wallet address for each.',
+    same: 'That\u2019s the same wallet twice. Pick two different players.',
     cancelled: ''
   };
   function fail(code) { var e = new Error(code); e.code = code; return e; }
@@ -60,7 +65,8 @@
         console.warn('Pump Wrapped: no wallet reader at ' + (API || location.origin) + '/api. Put your Vercel link in the api setting at the top of index.html.');
         throw fail('no_api');
       }
-      throw fail('helius_error');
+      if (res.status >= 500) console.warn('Pump Wrapped: the server at ' + (API || location.origin) + ' answered ' + res.status + ' without data. Open /api/health on it to check it is running.');
+      throw fail(res.status >= 500 ? 'server_down' : 'helius_error');
     }
     if (!res.ok) throw fail(body && body.error ? body.error : 'helius_error');
     return body;
@@ -88,7 +94,7 @@
         page = await api('/api/txs?wallet=' + profile.wallet + (before ? '&before=' + before : ''));
         misses = 0;
       } catch (err) {
-        if ((err.code === 'helius_busy' || err.code === 'helius_error') && ++misses <= 3) { await wait(1200 * misses); continue; }
+        if ((err.code === 'helius_busy' || err.code === 'helius_error' || err.code === 'server_down') && ++misses <= 3) { await wait(1200 * misses); continue; }
         throw err;
       }
       items = items.concat(page.items);
@@ -294,6 +300,7 @@
     // 15. share
     add('yellow', '<p class="s-kicker">That was your ' + W.year + '.</p><canvas class="share-thumb" data-thumb width="1200" height="675" aria-label="Your share card"></canvas>' +
       '<div class="s-links"><button class="btn" type="button" data-share>Share this card</button>' +
+      '<button class="btn ghost" type="button" data-battle>Battle a friend</button>' +
       '<a class="btn ghost" href="https://solscan.io/account/' + esc(W.wallet) + '" target="_blank" rel="noopener">Solscan</a></div>' +
       '<ul class="facts" style="margin-top:1.6rem">' + W.top.winners.slice(0, 3).map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl, true) + '</b></li>'; }).join('') +
       W.top.losers.slice(0, 3).map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl) + '</b></li>'; }).join('') + '</ul>' + foot);
@@ -399,6 +406,7 @@
     var t = e.target;
     if (t.closest('#story-pause')) { setPaused(!st.userPaused); return; }
     if (t.closest('[data-share]')) { openShare(st.W); return; }
+    if (t.closest('[data-battle]')) { challenge(st.W); return; }
     if (t.closest('a,button')) return;
     if (performance.now() - downAt > 350) return;                 // that was a hold, not a tap
     var box = frame.getBoundingClientRect();
@@ -493,18 +501,24 @@
     g.textAlign = 'left';
   }
 
-  var share = $('#share'), shareCv = $('#share-canvas'), shareState = { W: null, fmt: 'x' };
+  var share = $('#share'), shareCv = $('#share-canvas'), shareState = { W: null, fmt: 'x', fight: null };
+  var xIntent = function (text) { return 'https://x.com/intent/post?text=' + encodeURIComponent(text); };
   function shareText(W) {
     return 'My ' + W.year + ' on pump.fun: ' + W.persona.name + '.\n' + sol(W.pnl.sol, true) + ' realized, ' + Math.round(W.win.rate * 100) + '% win rate, ' +
       plural(W.rugs.count, 'rug') + ' eaten.\n\nUnwrap yours: ' + SITE;
   }
-  function redrawShare() { return drawCard(shareCv, shareState.W, shareState.fmt, $('#hide-wallet').checked); }
-  function openShare(W) {
-    shareState.W = W; st.paused = true;
-    $('#post-x').href = 'https://x.com/intent/post?text=' + encodeURIComponent(shareText(W));
-    $('#share-note').textContent = 'Copy the image, open the post, then paste it in with Ctrl+V.';
-    share.hidden = false; redrawShare(); $('[data-close]', share).focus();
+  function redrawShare() {
+    return shareState.fight ? drawFight(shareCv, shareState.fight, shareState.fmt) : drawCard(shareCv, shareState.W, shareState.fmt, $('#hide-wallet').checked);
   }
+  function showShare(title, text) {
+    $('#share-h').textContent = title;
+    $('#hide-row').hidden = !!shareState.fight;                    // a fight card needs both names
+    $('#post-x').href = xIntent(text);
+    $('#share-note').textContent = 'Copy the image, open the post, then paste it in with Ctrl+V.';
+    share.hidden = false; document.body.style.overflow = 'hidden'; redrawShare(); $('[data-close]', share).focus();
+  }
+  function openShare(W) { shareState.fight = null; shareState.W = W; st.paused = true; showShare('Share this card', shareText(W)); }
+  function openFightShare(F) { shareState.fight = F; showShare('Share this fight', fightText(F)); }
   function closePanels() { share.hidden = true; st.paused = false; st.start = performance.now(); if (story.hidden) document.body.style.overflow = ''; }
   $$('[data-close]').forEach(function (b) { b.addEventListener('click', closePanels); });
   $$('.scrim').forEach(function (s) { s.addEventListener('click', function (e) { if (e.target === s) closePanels(); }); });
@@ -520,7 +534,7 @@
   $('#save-img').addEventListener('click', async function () {
     try {
       var url = URL.createObjectURL(await toBlob()), a = document.createElement('a');
-      a.href = url; a.download = 'pump-wrapped-' + C.year + (shareState.fmt === 'story' ? '-story' : '') + '.png';
+      a.href = url; a.download = 'pump-wrapped-' + C.year + (shareState.fight ? '-battle' : '') + (shareState.fmt === 'story' ? '-story' : '') + '.png';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       $('#share-note').textContent = 'Saved. Attach it to your post.';
     } catch (_) { $('#share-note').textContent = 'Couldn’t save here. Press and hold the card to save it, or use Copy image.'; }
@@ -533,13 +547,14 @@
   });
 
   /* ---------- battle ---------- */
+  var playerId = function (W) { return W.profile.username || W.wallet; };   // what to type to get this player again
   function avatarHtml(W, cls) {
     var letter = esc((W.profile.username || W.wallet || '?').slice(0, 1).toUpperCase());
     var img = W.profile.avatar ? '<img src="' + esc(W.profile.avatar) + '" alt="" referrerpolicy="no-referrer">' : '';
     return '<span class="ava ' + cls + '"><span>' + letter + '</span>' + img + '</span>';
   }
-  function showVersus(A, B) {
-    var a = handle(A), b = handle(B), score = [0, 0];
+  // Score two years stat by stat. dir: 1 = higher wins, -1 = lower wins, 0 = shown but not scored.
+  function scoreFight(A, B) {
     var rows = [
       ['Made more money', A.pnl.sol, B.pnl.sol, 1, function (v) { return sol(v, true); }],
       ['Better win rate', A.win.rate, B.win.rate, 1, function (v) { return Math.round(v * 100) + '%'; }],
@@ -550,35 +565,145 @@
       ['Paid less in fees', A.totals.fees, B.totals.fees, -1, function (v) { return sol(v); }],
       ['Trades', A.totals.trades, B.totals.trades, 0, int]
     ];
-    var list = rows.map(function (r, i) {
+    var score = [0, 0];
+    var out = rows.map(function (r) {
       var win = r[3] === 0 || r[1] === r[2] ? -1 : ((r[1] > r[2]) === (r[3] > 0) ? 0 : 1);
       if (win >= 0) score[win]++;
-      return '<li style="--i:' + i + '"><span class="v l' + (win === 0 ? ' win' : '') + '">' + r[4](r[1]) + '</span>' +
-        '<span class="k">' + r[0] + '</span><span class="v r' + (win === 1 ? ' win' : '') + '">' + r[4](r[2]) + '</span></li>';
+      return { label: r[0], a: r[4](r[1]), b: r[4](r[2]), win: win };
+    });
+    var winner = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1, names = [handle(A), handle(B)];
+    return { A: A, B: B, names: names, rows: out, score: score, winner: winner,
+      verdict: winner < 0 ? 'A draw. Nobody is proud.' : names[winner] + ' wins ' + Math.max(score[0], score[1]) + '–' + Math.min(score[0], score[1]) + '.',
+      query: '?a=' + encodeURIComponent(playerId(A)) + '&b=' + encodeURIComponent(playerId(B)) };
+  }
+  function fightText(F) {
+    return F.names[0] + ' vs ' + F.names[1] + ', ' + F.A.year + ' on pump.fun.\n' + F.verdict + '\n\nFight a friend: ' + SITE + '/' + F.query + '#battle';
+  }
+  function setUrl(query) { try { history.replaceState(null, '', location.pathname + (query || '') + '#battle'); } catch (_) {} }
+  function resetArena() {
+    $('#battle-result').hidden = true; $('#battle-form').hidden = false; $('.arena-head').hidden = false; $('#battle-err').hidden = true;
+  }
+  function showVersus(A, B) {
+    var F = scoreFight(A, B), a = F.names[0], b = F.names[1];
+    var list = F.rows.map(function (r, i) {
+      return '<li style="--i:' + i + '"><span class="v l' + (r.win === 0 ? ' win' : '') + '">' + r.a + '</span>' +
+        '<span class="k">' + r.label + '</span><span class="v r' + (r.win === 1 ? ' win' : '') + '">' + r.b + '</span></li>';
     }).join('');
-    var verdict = score[0] === score[1] ? 'A draw. Nobody is proud.' : esc(score[0] > score[1] ? a : b) + ' wins.';
     var board = $('#battle-result');
     board.innerHTML =
       '<div class="board-top">' +
         '<div class="side">' + avatarHtml(A, 'a') + '<b>' + esc(a) + '</b></div>' +
-        '<div class="score" aria-label="Score ' + score[0] + ' to ' + score[1] + '"><b>' + score[0] + '</b><i aria-hidden="true"></i><b>' + score[1] + '</b></div>' +
+        '<div class="score" aria-label="Score ' + F.score[0] + ' to ' + F.score[1] + '"><b>' + F.score[0] + '</b><i aria-hidden="true"></i><b>' + F.score[1] + '</b></div>' +
         '<div class="side r"><b>' + esc(b) + '</b>' + avatarHtml(B, 'b') + '</div>' +
       '</div>' +
       '<ul class="rows">' + list + '</ul>' +
-      '<p class="verdict">' + verdict + '</p>' +
-      '<div class="row"><button class="btn" type="button" data-open="0">Open ' + esc(a) + '\u2019s year</button>' +
-      '<button class="btn ghost" type="button" data-open="1">Open ' + esc(b) + '\u2019s year</button>' +
+      '<p class="verdict">' + esc(F.verdict) + '</p>' +
+      '<div class="row"><button class="btn" type="button" data-fight-share>Share this fight</button>' +
+      '<button class="btn ghost" type="button" data-open="0">Open ' + esc(a) + '’s year</button>' +
+      '<button class="btn ghost" type="button" data-open="1">Open ' + esc(b) + '’s year</button>' +
       '<button class="btn ghost" type="button" data-again>New fight</button></div>';
     $$('[data-open]', board).forEach(function (btn) { btn.addEventListener('click', function () { openStory(btn.dataset.open === '0' ? A : B); }); });
-    $('[data-again]', board).addEventListener('click', function () {
-      board.hidden = true; $('#battle-form').hidden = false; $('.arena-head').hidden = false; $('#b1').focus();
-    });
-    if (location.hash !== '#battle') location.hash = 'battle';
+    $('[data-fight-share]', board).addEventListener('click', function () { openFightShare(F); });
+    $('[data-again]', board).addEventListener('click', function () { resetArena(); setUrl(''); $('#b1').focus(); });
+    setUrl(F.query);                                               // the address now reopens this exact fight
+    if (document.body.dataset.view !== 'battle') route();
     $('#battle-form').hidden = true; $('.arena-head').hidden = true; $('#battle-err').hidden = true;
     board.hidden = false;
     board.classList.remove('enter'); void board.offsetWidth; board.classList.add('enter');
     window.scrollTo(0, 0);
     board.setAttribute('tabindex', '-1'); board.focus({ preventScroll: true });
+    return F;
+  }
+
+  // Both years, one after the other. Errors say which player they are about.
+  async function fight(one, two) {
+    var err = $('#battle-err'); err.hidden = true;
+    var norm = function (v) { return v.trim().replace(/^@+/, '').toLowerCase(); };
+    if (!one.trim() || !two.trim()) { showErr(err, 'need_two'); (one.trim() ? $('#b2') : $('#b1')).focus(); return; }
+    if (norm(one) === norm(two)) { showErr(err, 'same'); $('#b2').focus(); return; }
+    var tk = showLoader('Wrapping both years'), who = 'Player one';
+    var prog = function (p) { onProgress({ count: p.count, stage: who + ': ' + (p.stage || '') }); };
+    try {
+      var A = await getWrap(one, prog, tk);
+      who = 'Player two';
+      var B = await getWrap(two, prog, tk);
+      if (tk.cancelled) return;
+      if (A.wallet === B.wallet) { await hideLoader(false); showErr(err, 'same'); return; }
+      await hideLoader(true);
+      showVersus(A, B);
+    } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code, who); }
+  }
+  // From the last card of a year: go to the battle page with that wallet as player one.
+  function challenge(W) {
+    closeStory();
+    $('#b1').value = playerId(W); $('#b2').value = '';
+    resetArena(); setUrl(''); route();
+    $('#b2').focus();
+  }
+
+  // The fight card: both names, the score, every row, the verdict.
+  async function drawFight(cv, F, fmt) {
+    var X = fmt !== 'story', w = X ? 1200 : 1080, h = X ? 675 : 1920;
+    cv.width = w; cv.height = h;
+    var g = cv.getContext('2d');
+    try { await Promise.all([document.fonts.load('80px "Bagel Fat One"'), document.fonts.load('600 30px "Gabarito"'), document.fonts.load('800 30px "Gabarito"')]); } catch (_) {}
+    g.fillStyle = INK; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.07)';
+    for (var yy = 12; yy < h; yy += 26) for (var xx = 12; xx < w; xx += 26) { g.beginPath(); g.arc(xx, yy, 3, 0, 6.3); g.fill(); }
+    var k = X ? 1 : 1.55;
+    g.fillStyle = YELLOW; zigzag(g, w, 22 * k, 16 * k, true); g.save(); g.translate(0, h); g.scale(1, -1); zigzag(g, w, 22 * k, 16 * k, true); g.restore();
+
+    var pad = X ? 70 : 84, mid = w / 2;
+    g.textBaseline = 'alphabetic';
+    // brand line
+    g.fillStyle = YELLOW; g.font = (X ? 30 : 52) + 'px ' + DISP; g.textAlign = 'left';
+    g.fillText(C.brand + ' ' + F.A.year, pad, X ? 84 : 240);
+    g.fillStyle = PAPER; g.font = '700 ' + (X ? 24 : 40) + 'px ' + BODY; g.textAlign = 'right';
+    g.fillText('Battle', w - pad, X ? 84 : 240);
+
+    // names and score
+    var MINT_C = '#19C29B', nameY = X ? 164 : 420, nameW = X ? 370 : w - pad * 2, chipH = X ? 62 : 104, scoreY = X ? 182 : 790;
+    var chip = function (text, x, y, align, color) {
+      var size = fitFont(g, text, nameW - (X ? 44 : 72), X ? 38 : 64, DISP, ''), tw = g.measureText(text).width + (X ? 44 : 72);
+      var left = align === 'left' ? x : align === 'right' ? x - tw : x - tw / 2;
+      g.fillStyle = color; rr(g, left, y - chipH * 0.7, tw, chipH, chipH / 2); g.fill();
+      g.fillStyle = INK; g.textAlign = 'left'; g.font = size + 'px ' + DISP; g.fillText(text, left + (X ? 22 : 36), y + (X ? 0 : 2));
+    };
+    if (X) { chip(F.names[0], pad, nameY, 'left', PINK); chip(F.names[1], w - pad, nameY, 'right', MINT_C); }
+    else { chip(F.names[0], mid, nameY, 'center', PINK); chip(F.names[1], mid, nameY + 150, 'center', MINT_C); }
+    // the score, each number in its player's colour
+    g.font = (X ? 88 : 200) + 'px ' + DISP;
+    var dash = ' – ', dw = g.measureText(dash).width;
+    g.textAlign = 'center'; g.fillStyle = PAPER; g.fillText(dash, mid, scoreY);
+    g.textAlign = 'right'; g.fillStyle = PINK; g.fillText(String(F.score[0]), mid - dw / 2, scoreY);
+    g.textAlign = 'left'; g.fillStyle = MINT_C; g.fillText(String(F.score[1]), mid + dw / 2, scoreY);
+
+    // rows
+    var px = pad, py = X ? 208 : 860, pw = w - pad * 2, rh = X ? 44 : 88, ph = rh * F.rows.length + (X ? 20 : 36);
+    g.fillStyle = PAPER; rr(g, px, py, pw, ph, X ? 24 : 36); g.fill();
+    F.rows.forEach(function (r, i) {
+      var cy = py + (X ? 10 : 18) + rh * i + rh / 2, base = cy + (X ? 8 : 13), inset = X ? 40 : 50, pillH = X ? 34 : 60;
+      if (i) { g.fillStyle = 'rgba(27,20,100,.1)'; g.fillRect(px + inset, cy - rh / 2, pw - inset * 2, 2); }
+      g.font = '800 ' + (X ? 22 : 36) + 'px ' + BODY;
+      [[r.a, 0], [r.b, 1]].forEach(function (v) {
+        var tw = g.measureText(v[0]).width, bx = v[1] ? px + pw - inset - tw : px + inset, padX = X ? 14 : 22;
+        if (r.win === v[1]) { g.fillStyle = YELLOW; rr(g, bx - padX, cy - pillH / 2, tw + padX * 2, pillH, pillH / 2); g.fill(); }
+        g.fillStyle = INK; g.textAlign = 'left'; g.fillText(v[0], bx, base);
+      });
+      g.fillStyle = 'rgba(27,20,100,.72)'; g.textAlign = 'center'; g.font = '600 ' + (X ? 20 : 32) + 'px ' + BODY; g.fillText(r.label, mid, base);
+    });
+
+    // verdict and site
+    var site = SITE.replace(/^https?:\/\//, ''), showSite = /\./.test(site) && site.length < 40;
+    if (X) {
+      g.fillStyle = PAPER; g.textAlign = 'left'; g.font = '800 26px ' + BODY; g.fillText(F.verdict, pad, 622);
+      if (showSite) { g.textAlign = 'right'; g.font = '700 22px ' + BODY; g.fillText(site, w - pad, 622); }
+    } else {
+      g.fillStyle = PAPER; g.textAlign = 'center';
+      fitFont(g, F.verdict, w - pad * 2, 64, DISP, ''); g.fillText(F.verdict, mid, py + ph + 120);
+      if (showSite) { g.font = '700 34px ' + BODY; g.fillText(site, mid, h - 104); }
+    }
+    g.textAlign = 'left';
   }
 
   /* ---------- pages: your year and battle, switched from the top bar ---------- */
@@ -591,13 +716,19 @@
       if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     document.title = view === 'battle' ? 'Battle a friend | ' + C.brand : C.brand + ' ' + C.year;
+    if (view === 'year' && /[?&]a=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (_) {} }
     if (view === 'battle') { var ar = $('#view-battle'); ar.classList.remove('enter'); void ar.offsetWidth; ar.classList.add('enter'); }
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
 
   /* ---------- wiring ---------- */
-  function showErr(el, code) { var msg = MESSAGES[code] != null ? MESSAGES[code] : MESSAGES.helius_error; el.textContent = msg; el.hidden = !msg; }
+  var PER_PLAYER = { bad_input: 1, not_found: 1, pump_unreachable: 1, empty: 1 };
+  function showErr(el, code, who) {
+    var msg = MESSAGES[code] != null ? MESSAGES[code] : MESSAGES.helius_error;
+    if (msg && who && PER_PLAYER[code]) msg = who + ': ' + msg;
+    el.textContent = msg; el.hidden = !msg;
+  }
 
   async function run(input) {
     var err = $('#form-err'); err.hidden = true;
@@ -615,20 +746,7 @@
   }
   $('#wrap-form').addEventListener('submit', function (e) { e.preventDefault(); run($('#user').value); });
 
-  $('#battle-form').addEventListener('submit', async function (e) {
-    e.preventDefault();
-    var err = $('#battle-err'); err.hidden = true;
-    var one = $('#b1').value, two = $('#b2').value;
-    if (!one.trim() || !two.trim()) { showErr(err, 'bad_input'); return; }
-    var tk = showLoader('Wrapping both years');
-    try {
-      var A = await getWrap(one, function (p) { onProgress({ count: p.count, stage: 'Player one: ' + (p.stage || '') }); }, tk);
-      var B = await getWrap(two, function (p) { onProgress({ count: p.count, stage: 'Player two: ' + (p.stage || '') }); }, tk);
-      if (tk.cancelled) return;
-      await hideLoader(true);
-      showVersus(A, B);
-    } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code); }
-  });
+  $('#battle-form').addEventListener('submit', function (e) { e.preventDefault(); fight($('#b1').value, $('#b2').value); });
 
   // The pack opens the year for whatever is typed in; with nothing typed it points at the box.
   $('#pack-btn').addEventListener('click', function () {
@@ -660,11 +778,14 @@
     $('#pack').style.clipPath = 'polygon(' + pts.join(',') + ')';
   })();
 
+  // Shared links: ?u=username starts a wrap straight away, ?a=one&b=two starts that fight.
+  var params = new URLSearchParams(location.search), u = params.get('u'), pa = params.get('a'), pb = params.get('b');
+  if (pa && pb && location.hash !== '#battle') setUrl(location.search);
   route();
+  if (pa && pb) {
+    $('#b1').value = pa.slice(0, 120); $('#b2').value = pb.slice(0, 120);
+    fight(pa, pb);
+  } else if (u) { $('#user').value = u.slice(0, 120); run(u); }
 
-  // Shared links: ?u=username starts a wrap straight away.
-  var u = new URLSearchParams(location.search).get('u');
-  if (u) { $('#user').value = u.slice(0, 120); run(u); }
-
-  window.PW = { openStory: openStory, openShare: openShare, showVersus: showVersus, drawCard: drawCard, go: go };
+  window.PW = { openStory: openStory, openShare: openShare, showVersus: showVersus, drawCard: drawCard, drawFight: drawFight, scoreFight: scoreFight, fight: fight, go: go };
 })();

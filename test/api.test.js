@@ -131,3 +131,20 @@ test('coins launched: a rejected page size is retried smaller', async () => {
   const used = calls.slice(before).filter((u) => u.includes('user-created-coins'));
   assert.ok(used[0].includes('limit=100') && used[1].includes('limit=50'));
 });
+
+test('health: says the server runs and whether the Helius key is set, without showing the key', async () => {
+  const r = await call(require('../api/health'));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.ok, true);
+  assert.equal(r.body.helius, true);
+  assert.equal(JSON.stringify(r.body).includes('test-key'), false);
+  assert.equal(r.headers['access-control-allow-origin'], '*');
+});
+
+test('nothing at the top of the project is named like a server: Vercel would run it instead of the api folder', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const top = fs.readdirSync(path.join(__dirname, '..'));
+  for (const name of top) assert.equal(/^(server|index)\.(js|mjs|cjs|ts)$/.test(name), false, name);
+  assert.equal(top.includes('public'), false);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8')).framework, null);
+});

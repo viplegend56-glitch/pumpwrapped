@@ -4,11 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pump Wrapped 2026</title>
-<meta name="description" content="Paste a pump.fun username and see your 2026: every trade, win, rug and fumble, wrapped into cards you can post. Read-only, nothing to connect or sign.">
+<meta name="description" content="Paste a pump.fun username and see your 2026: every trade, win, rug and fumble, wrapped into cards you can post. Read-only, nothing to connect or sign. An unofficial fan tool, not affiliated with pump.fun.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pumpwrapped.site/">
 <meta property="og:title" content="Pump Wrapped 2026">
-<meta property="og:description" content="Your year on pump.fun, wrapped into cards you can post.">
+<meta property="og:description" content="Your year on pump.fun, wrapped into cards you can post. Unofficial fan tool.">
+<meta property="og:image" content="https://pumpwrapped.site/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://pumpwrapped.site/og.png">
 <meta name="theme-color" content="#FF6FB1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gabarito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -23,7 +32,7 @@ window.PW_CONFIG = {
   coin: { ca: '', symbol: '' },   // paste your contract address to show the coin block
   maxTx: 60000,        // stop reading a wallet after this many transactions
   maxCoins: 600,       // coins to price per wallet, biggest positions first
-  api: ''              // your Vercel link, as Vercel shows it under Domains, e.g. 'https://pumpwrapped-abc123.vercel.app'
+  api: 'https://pumpwrapped-rho.vercel.app'   // your Vercel link, as Vercel shows it under Domains
 };
 </script>
 
@@ -52,7 +61,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* top bar */
 .top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem 0}
-.brand{font-family:var(--display);font-size:1.45rem;text-decoration:none;display:inline-flex;align-items:center;gap:.6rem;line-height:1;white-space:nowrap}
+.brand{font-family:var(--display);font-size:1.45rem;text-decoration:none;display:inline-flex;align-items:center;gap:.5rem;line-height:1;white-space:nowrap}
+.brand svg{width:2.5rem;height:2.5rem;flex:none;margin:-.5rem 0;color:var(--ink)}
+body[data-view=battle] .brand svg{color:var(--paper)}
 .tabs-top{display:flex;align-items:center;gap:.25rem;background:rgba(255,255,255,.4);padding:.3rem;border-radius:999px}
 .tabs-top a{text-decoration:none;font-weight:700;font-size:.95rem;padding:.45rem .95rem;border-radius:999px;white-space:nowrap}
 .tabs-top a:hover{background:rgba(255,255,255,.4)}
@@ -421,7 +432,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
 
 <div class="inner">
   <header class="top">
-    <a class="brand" href="#year" data-brand>Pump Wrapped</a>
+    <a class="brand" href="#year"><svg viewBox="-3 -5 70 70" aria-hidden="true"><g transform="rotate(-7 32 34)" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="21.5" r="17.2" fill="#FF6FB1"/><ellipse cx="24.8" cy="13.6" rx="4.8" ry="2.5" transform="rotate(-38 24.8 13.6)" fill="#fff" stroke="none"/><circle cx="19.9" cy="20.6" r="1.4" fill="#fff" stroke="none"/><polygon points="13,35.5 17.5,31 22,36 27,30.5 32,35.5 37,31 42,36 46.5,31.5 51,35.5 51,56.5 47.2,59.5 43.4,56.5 39.6,59.5 35.8,56.5 32,59.5 28.2,56.5 24.4,59.5 20.6,56.5 16.8,59.5 13,56.5" fill="#FFE14A"/><path d="M14.6 51.6H49.4" stroke="#F2C81E" stroke-width="2.2" fill="none"/><path d="M53.4 9.6l3.6-3.4M56.2 18l5-.9M47.6 3.6l1.2-4.4" stroke-width="2.6" fill="none"/></g></svg><span data-brand>Pump Wrapped</span></a>
     <nav class="tabs-top" aria-label="Pages">
       <a href="#year" data-view="year" aria-current="page">Your year</a>
       <a href="#battle" data-view="battle">Battle</a>
@@ -443,7 +454,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
           <input id="user" name="user" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username" maxlength="120">
           <button class="btn" type="submit">Unwrap my year</button>
         </div>
-        <p class="hint">Read-only: nothing to connect or sign. Never paste a seed phrase.</p>
+        <p class="hint">Read-only: nothing to connect or sign. Never paste a seed phrase.<br>Unofficial fan tool, not made by or affiliated with pump.fun.</p>
         <p class="err" id="form-err" role="alert" hidden></p>
       </form>
     </div>
@@ -524,7 +535,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
   <div class="inner">
     <div class="arena-head">
       <h1>Battle a friend</h1>
-      <p>Both years, scored stat by stat.</p>
+      <p>Two wallets, both years, scored stat by stat.</p>
     </div>
     <form class="fight" id="battle-form" novalidate>
       <div class="fighter p1">
@@ -546,7 +557,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
 <footer class="on-dark">
   <div class="inner foot">
     <span class="foot-brand" data-brand>Pump Wrapped</span>
-    <p>Not affiliated with pump.fun. Not financial advice.</p>
+    <p>An unofficial fan tool. Not affiliated with pump.fun. Not financial advice.</p>
   </div>
 </footer>
 
@@ -583,7 +594,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
       <button type="button" role="tab" aria-selected="false" data-fmt="story">Story</button>
     </div>
     <div class="preview"><canvas id="share-canvas" width="1200" height="675" aria-label="Your share card"></canvas></div>
-    <label class="check"><input type="checkbox" id="hide-wallet" checked> Hide my wallet address</label>
+    <label class="check" id="hide-row"><input type="checkbox" id="hide-wallet" checked> Hide my wallet address</label>
     <div class="row">
       <button class="btn" type="button" id="save-img">Save image</button>
       <button class="btn ghost" type="button" id="copy-img">Copy image</button>
