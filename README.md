@@ -35,8 +35,8 @@ GitHub Pages serves the pages. Vercel runs the `api` folder. Menu names on these
 2. **GitHub Pages.** **Settings**, **Pages**, **Deploy from a branch**, `main`, `/ (root)`. If your domain was showing this README, this is already set.
 3. **Vercel.** On <https://vercel.com>: **Add New**, **Project**, and import the same repository. Leave the framework as **Other** and every build setting empty. **Deploy**.
 4. **The Helius key.** In the Vercel project: **Settings**, **Environment Variables**, add `HELIUS_API_KEY` with your key from <https://dashboard.helius.dev>. Then **Deployments**, the newest one, the **…** menu, **Redeploy**.
-5. **Check the server.** Your Vercel link is on the project's page under **Domains** (this project's is `https://pumpwrapped-rho.vercel.app`). Open it with `/api/health` on the end: `https://pumpwrapped-rho.vercel.app/api/health`. You should see `"ok":true` and `"helius":true`. If `helius` is `false`, the key from step 4 is missing or you haven't redeployed since adding it. If you see "500 FUNCTION_INVOCATION_FAILED", there's still a `server.js` at the top of the repository: delete it.
-   To check a username lookup, open `/api/profile?user=` with a real pump.fun username after it. You should see a short block of text that includes that user's `wallet`.
+5. **Check the server.** Your Vercel link is on the project's page under **Domains** (this project's is `https://pumpwrapped-rho.vercel.app`). Open it with `/api/health` on the end: `https://pumpwrapped-rho.vercel.app/api/health`. You should see `"ok":true` and `"helius":true`. If `helius` is `false`, the key from step 4 is missing or you haven't redeployed since adding it. To test the key itself, add `?check=1`: `https://pumpwrapped-rho.vercel.app/api/health?check=1` should show `"heliusWorks":true`. If it shows `401` instead, Helius rejected the key: copy it again from <https://dashboard.helius.dev> (**API Keys**), replace `HELIUS_API_KEY` in Vercel, and redeploy. Pasting the whole RPC link works too; the server picks the key out of it. If you see "500 FUNCTION_INVOCATION_FAILED", there's still a `server.js` at the top of the repository: delete it.
+   To check a lookup, open `/api/profile?user=` with a wallet address after it. You should see a short block of text that includes `wallet`. With a username instead, `"error":"pump_blocked"` means pump.fun refused the lookup (see **Where the data comes from**).
 6. **Connect the pages to the server.** `index.html` already has this project's Vercel link on the `api:` line near the top. If the link under **Domains** ever changes, open `index.html` on GitHub, click the pencil, and put the new one between the quotes. Commit. About a minute later, lookups work on your domain.
 
 Keep the Helius key in Vercel only. Never put it in a file, in the page, or in a chat.
@@ -82,7 +82,7 @@ The address in `og:image` and `og:url` near the top of `index.html` is `https://
 ## Where the data comes from
 
 - **The Solana chain, through Helius:** every transaction the wallet made this year. Trades, profit and loss, win rate, rugs, hold times, fees and the calendar all come from here.
-- **pump.fun:** username to wallet, the profile picture and followers, coins launched, today's portfolio value, and each coin's price history for **Left on the table**. These are the addresses pump.fun's own site uses. They were checked against the live site on 2 December 2026 and answer without a login, but they're undocumented and can change. If the username lookup breaks, wallet addresses still work. `/api/profile?user=NAME&raw=1` on your Vercel link shows exactly what pump.fun sent back.
+- **pump.fun:** username to wallet, the profile picture and followers, coins launched, today's portfolio value, and each coin's price history for **Left on the table**. On 2 December 2026 pump.fun refused the username lookup when it came from Vercel's servers (it answers a browser, but only on its own site), while the rest answered. Until that changes, the site works from a wallet address, shows the short address in place of the name and picture, and the error for a username links to that profile on pump.fun, where the address is. These are the addresses pump.fun's own site uses. They were checked against the live site on 2 December 2026 and answer without a login, but they're undocumented and can change. If the username lookup breaks, wallet addresses still work. `/api/profile?user=NAME&raw=1` on your Vercel link shows exactly what pump.fun sent back.
 - **DexScreener:** current market caps and the SOL price.
 
 pump.fun answers some requests only for its own site (checked 2 December 2026): the list of a user's callouts, follower lists, and its own per-coin positions. The wrap works profit out from the chain instead. There's no "top 0.01% of traders" ranking either: that needs every trader's numbers, which only pump.fun has.
@@ -99,7 +99,7 @@ Each page of 100 transactions is one Helius Enhanced Transactions request, which
 
 ```
 HELIUS_API_KEY=your_key node test/local.js  # http://localhost:3000
-npm test                                    # 20 tests
+npm test                                    # 23 tests
 ```
 
 On your own computer the page calls the local server by itself, whatever the `api` setting says.

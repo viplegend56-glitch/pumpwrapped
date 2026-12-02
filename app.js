@@ -42,8 +42,9 @@
     bad_input: 'That doesn’t look like a pump.fun username or a Solana wallet address.',
     not_found: 'No pump.fun profile with that name. Check the spelling, or paste the wallet address instead.',
     pump_unreachable: 'pump.fun didn’t answer the username lookup. Paste the wallet address instead and it will still work.',
+    pump_blocked: 'pump.fun isn\u2019t letting this site look up usernames right now. Paste the wallet address instead: it\u2019s on the pump.fun profile, right under the name.',
     no_helius_key: 'This site is missing its Helius key. Set HELIUS_API_KEY on the server.',
-    helius_key: 'Helius rejected the API key. Check HELIUS_API_KEY on the server.',
+    helius_key: 'Helius rejected this site\u2019s API key, so wallets can\u2019t be read yet. The key on the server needs replacing.',
     helius_busy: 'Too many wraps at once. Give it a minute and try again.',
     helius_error: 'Couldn’t read the chain just now. Try again in a minute.',
     offline: 'Couldn\u2019t reach the wallet reader. Try again in a minute.',
@@ -631,7 +632,7 @@
       if (A.wallet === B.wallet) { await hideLoader(false); showErr(err, 'same'); return; }
       await hideLoader(true);
       showVersus(A, B);
-    } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code, who); }
+    } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code, who, who === 'Player one' ? one : two); }
   }
   // From the last card of a year: go to the battle page with that wallet as player one.
   function challenge(W) {
@@ -723,11 +724,19 @@
   window.addEventListener('hashchange', route);
 
   /* ---------- wiring ---------- */
-  var PER_PLAYER = { bad_input: 1, not_found: 1, pump_unreachable: 1, empty: 1 };
-  function showErr(el, code, who) {
+  var PER_PLAYER = { bad_input: 1, not_found: 1, pump_unreachable: 1, pump_blocked: 1, empty: 1 };
+  function showErr(el, code, who, input) {
     var msg = MESSAGES[code] != null ? MESSAGES[code] : MESSAGES.helius_error;
     if (msg && who && PER_PLAYER[code]) msg = who + ': ' + msg;
     el.textContent = msg; el.hidden = !msg;
+    // When the username lookup fails, link straight to the profile, where the wallet address is.
+    var name = String(input || '').trim().replace(/^@+/, '');
+    if (msg && (code === 'pump_blocked' || code === 'pump_unreachable') && /^[A-Za-z0-9_.-]{1,40}$/.test(name)) {
+      var a = document.createElement('a');
+      a.href = 'https://pump.fun/profile/' + encodeURIComponent(name); a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = 'Open @' + name + ' on pump.fun';
+      el.appendChild(document.createTextNode(' ')); el.appendChild(a);
+    }
   }
 
   async function run(input) {
@@ -741,7 +750,7 @@
       openStory(W);
     } catch (e) {
       await hideLoader(false);
-      if (e.code !== 'cancelled') { showErr(err, e.code); err.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }
+      if (e.code !== 'cancelled') { showErr(err, e.code, null, input); err.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }
     }
   }
   $('#wrap-form').addEventListener('submit', function (e) { e.preventDefault(); run($('#user').value); });

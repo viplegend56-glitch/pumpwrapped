@@ -5,7 +5,7 @@
 // request runs long enough to hit a serverless time limit.
 
 const { send, cors, WALLET_RE } = require('../lib/http');
-const { fetchPage, reduceTx } = require('../lib/helius');
+const { fetchPage, reduceTx, cleanKey } = require('../lib/helius');
 
 const YEAR = Number(process.env.WRAPPED_YEAR) || 2026;
 const PAGES = Math.max(1, Math.min(10, Number(process.env.PAGES_PER_CALL) || 5)); // 100 transactions each
@@ -19,7 +19,7 @@ module.exports = async function handler(req, res) {
   const before = q.before ? String(q.before) : '';
   if (!WALLET_RE.test(wallet) || (before && !SIG_RE.test(before))) return send(res, 400, { error: 'bad_input' });
 
-  const key = process.env.HELIUS_API_KEY;
+  const key = cleanKey(process.env.HELIUS_API_KEY);
   if (!key) return send(res, 500, { error: 'no_helius_key' });
 
   const start = Math.floor(Date.UTC(YEAR, 0, 1) / 1000);

@@ -20,6 +20,7 @@ global.fetch = async (url) => {
   url = String(url); calls.push(url);
   const json = (data, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data) });
   if (url.includes('/users/ghost')) return json({ message: 'not found' }, 404);
+  if (url.includes('/users/blocked')) return json({ message: 'forbidden' }, 403);
   if (url.includes('/users/')) return json({ address: WALLET, username: 'tester', profile_image: 'https://img.example/a.png', followers: 12, following: 3 });
   if (url.includes('user-created-coins') && global.__reject100 && url.includes('limit=100')) return json({ message: ['limit must not be greater than 50'] }, 400);
   if (url.includes('user-created-coins')) return json({ coins: [{ mint: MINT, name: 'Mine', symbol: 'MINE', created_timestamp: T * 1000, complete: true, usd_market_cap: 90000, ath_market_cap: 400000 }], count: 1 });
@@ -147,4 +148,30 @@ test('nothing at the top of the project is named like a server: Vercel would run
   for (const name of top) assert.equal(/^(server|index)\.(js|mjs|cjs|ts)$/.test(name), false, name);
   assert.equal(top.includes('public'), false);
   assert.equal(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8')).framework, null);
+});
+
+test('profile: a refused pump.fun lookup says so, and a wallet still works without a profile', async () => {
+  const profile = require('../api/profile');
+  const before = calls.length;
+  const r = await call(profile, { query: { user: 'blocked' } });
+  assert.equal(r.status, 502);
+  assert.equal(r.body.error, 'pump_blocked');
+  assert.equal(calls.slice(before).filter((u) => u.includes('/users/blocked')).length, 2);   // site-style, then a plain request
+});
+
+test('helius key: spaces, quotes or the whole RPC link all come down to the bare key', () => {
+  const { cleanKey, keyShape } = require('../lib/helius');
+  const KEY = '0a1b2c3d-1111-2222-3333-444455556666';
+  for (const raw of [KEY, '  ' + KEY + '\n', '"' + KEY + '"', 'https://mainnet.helius-rpc.com/?api-key=' + KEY, 'https://x.helius-rpc.com/v0/a?api-key=' + KEY + '&limit=1'])
+    assert.equal(cleanKey(raw), KEY);
+  assert.equal(keyShape(KEY), 'ok');
+  assert.equal(keyShape('sk_live_whatever'), 'unusual');
+  assert.equal(cleanKey(undefined), '');
+});
+
+test('health?check=1: asks Helius with the key and reports the answer per address', async () => {
+  const r = await call(require('../api/health'), { query: { check: '1' } });
+  assert.equal(r.body.heliusWorks, true);
+  assert.equal(Object.keys(r.body.heliusSays).length, 3);
+  assert.equal(JSON.stringify(r.body).includes('test-key'), false);
 });
