@@ -407,7 +407,7 @@
   $('#story-close').addEventListener('click', closeStory);
   $$('[data-nav]').forEach(function (b) { b.addEventListener('click', function () { go(Number(b.dataset.nav)); }); });
   document.addEventListener('keydown', function (e) {
-    if (!$('#share').hidden || !$('#versus').hidden) { if (e.key === 'Escape') closePanels(); return; }
+    if (!$('#share').hidden) { if (e.key === 'Escape') closePanels(); return; }
     if (story.hidden) return;
     if (e.key === 'ArrowRight') go(1);
     else if (e.key === ' ' && !(e.target.closest && e.target.closest('a,button'))) { e.preventDefault(); setPaused(!st.userPaused); }
@@ -415,7 +415,7 @@
     else if (e.key === 'Escape') closeStory();
   });
   document.addEventListener('error', function (e) {                // broken coin or avatar image: fall back to the letter
-    var t = e.target; if (t && t.tagName === 'IMG' && t.closest('.coin-pic,.avatar')) t.remove();
+    var t = e.target; if (t && t.tagName === 'IMG' && t.closest('.coin-pic,.avatar,.ava')) t.remove();
   }, true);
 
   /* ---------- share card ---------- */
@@ -505,7 +505,7 @@
     $('#share-note').textContent = 'Copy the image, open the post, then paste it in with Ctrl+V.';
     share.hidden = false; redrawShare(); $('[data-close]', share).focus();
   }
-  function closePanels() { share.hidden = true; $('#versus').hidden = true; st.paused = false; st.start = performance.now(); if (story.hidden) document.body.style.overflow = ''; }
+  function closePanels() { share.hidden = true; st.paused = false; st.start = performance.now(); if (story.hidden) document.body.style.overflow = ''; }
   $$('[data-close]').forEach(function (b) { b.addEventListener('click', closePanels); });
   $$('.scrim').forEach(function (s) { s.addEventListener('click', function (e) { if (e.target === s) closePanels(); }); });
   $$('[data-fmt]').forEach(function (b) {
@@ -533,6 +533,11 @@
   });
 
   /* ---------- battle ---------- */
+  function avatarHtml(W, cls) {
+    var letter = esc((W.profile.username || W.wallet || '?').slice(0, 1).toUpperCase());
+    var img = W.profile.avatar ? '<img src="' + esc(W.profile.avatar) + '" alt="" referrerpolicy="no-referrer">' : '';
+    return '<span class="ava ' + cls + '"><span>' + letter + '</span>' + img + '</span>';
+  }
   function showVersus(A, B) {
     var a = handle(A), b = handle(B), score = [0, 0];
     var rows = [
@@ -541,22 +546,55 @@
       ['Bigger best trade', A.best ? A.best.pnl : 0, B.best ? B.best.pnl : 0, 1, function (v) { return sol(v, true); }],
       ['Smaller worst trade', A.worst ? A.worst.pnl : 0, B.worst ? B.worst.pnl : 0, 1, function (v) { return sol(v); }],
       ['Ate fewer rugs', A.rugs.count, B.rugs.count, -1, int],
-      ['Left less on the table', A.fumble ? A.fumble.total : 0, B.fumble ? B.fumble.total : 0, -1, function (v) { return v ? usd(v) : 'none found'; }],
+      ['Left less on the table', A.fumble ? A.fumble.total : 0, B.fumble ? B.fumble.total : 0, -1, function (v) { return v ? usd(v) : 'none'; }],
       ['Paid less in fees', A.totals.fees, B.totals.fees, -1, function (v) { return sol(v); }],
       ['Trades', A.totals.trades, B.totals.trades, 0, int]
     ];
-    var body = rows.map(function (r) {
+    var list = rows.map(function (r, i) {
       var win = r[3] === 0 || r[1] === r[2] ? -1 : ((r[1] > r[2]) === (r[3] > 0) ? 0 : 1);
       if (win >= 0) score[win]++;
-      return '<tr><td>' + r[0] + '</td><td class="' + (win === 0 ? 'win' : '') + '">' + r[4](r[1]) + '</td><td class="' + (win === 1 ? 'win' : '') + '">' + r[4](r[2]) + '</td></tr>';
+      return '<li style="--i:' + i + '"><span class="v l' + (win === 0 ? ' win' : '') + '">' + r[4](r[1]) + '</span>' +
+        '<span class="k">' + r[0] + '</span><span class="v r' + (win === 1 ? ' win' : '') + '">' + r[4](r[2]) + '</span></li>';
     }).join('');
-    var verdict = score[0] === score[1] ? 'A draw, ' + score[0] + ' all. Nobody is proud.' :
-      esc(score[0] > score[1] ? a : b) + ' wins, ' + Math.max(score[0], score[1]) + ' to ' + Math.min(score[0], score[1]) + '.';
-    $('#vs-body').innerHTML = '<table class="vs-table"><thead><tr><th></th><th>' + esc(a) + '</th><th>' + esc(b) + '</th></tr></thead><tbody>' + body + '</tbody></table>' +
-      '<p class="verdict">' + verdict + '</p><div class="row"><button class="btn" type="button" data-open="0">Open ' + esc(a) + '’s year</button><button class="btn ghost" type="button" data-open="1">Open ' + esc(b) + '’s year</button></div>';
-    $$('[data-open]', $('#vs-body')).forEach(function (btn) { btn.addEventListener('click', function () { closePanels(); openStory(btn.dataset.open === '0' ? A : B); }); });
-    $('#versus').hidden = false; document.body.style.overflow = 'hidden'; $('[data-close]', $('#versus')).focus();
+    var verdict = score[0] === score[1] ? 'A draw. Nobody is proud.' : esc(score[0] > score[1] ? a : b) + ' wins.';
+    var board = $('#battle-result');
+    board.innerHTML =
+      '<div class="board-top">' +
+        '<div class="side">' + avatarHtml(A, 'a') + '<b>' + esc(a) + '</b></div>' +
+        '<div class="score" aria-label="Score ' + score[0] + ' to ' + score[1] + '"><b>' + score[0] + '</b><i aria-hidden="true"></i><b>' + score[1] + '</b></div>' +
+        '<div class="side r"><b>' + esc(b) + '</b>' + avatarHtml(B, 'b') + '</div>' +
+      '</div>' +
+      '<ul class="rows">' + list + '</ul>' +
+      '<p class="verdict">' + verdict + '</p>' +
+      '<div class="row"><button class="btn" type="button" data-open="0">Open ' + esc(a) + '\u2019s year</button>' +
+      '<button class="btn ghost" type="button" data-open="1">Open ' + esc(b) + '\u2019s year</button>' +
+      '<button class="btn ghost" type="button" data-again>New fight</button></div>';
+    $$('[data-open]', board).forEach(function (btn) { btn.addEventListener('click', function () { openStory(btn.dataset.open === '0' ? A : B); }); });
+    $('[data-again]', board).addEventListener('click', function () {
+      board.hidden = true; $('#battle-form').hidden = false; $('.arena-head').hidden = false; $('#b1').focus();
+    });
+    if (location.hash !== '#battle') location.hash = 'battle';
+    $('#battle-form').hidden = true; $('.arena-head').hidden = true; $('#battle-err').hidden = true;
+    board.hidden = false;
+    board.classList.remove('enter'); void board.offsetWidth; board.classList.add('enter');
+    window.scrollTo(0, 0);
+    board.setAttribute('tabindex', '-1'); board.focus({ preventScroll: true });
   }
+
+  /* ---------- pages: your year and battle, switched from the top bar ---------- */
+  function route() {
+    var view = location.hash === '#battle' ? 'battle' : 'year';
+    $('#view-year').hidden = view !== 'year';
+    $('#view-battle').hidden = view !== 'battle';
+    document.body.dataset.view = view;
+    $$('.tabs-top [data-view]').forEach(function (a) {
+      if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    document.title = view === 'battle' ? 'Battle a friend | ' + C.brand : C.brand + ' ' + C.year;
+    if (view === 'battle') { var ar = $('#view-battle'); ar.classList.remove('enter'); void ar.offsetWidth; ar.classList.add('enter'); }
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
 
   /* ---------- wiring ---------- */
   function showErr(el, code) { var msg = MESSAGES[code] != null ? MESSAGES[code] : MESSAGES.helius_error; el.textContent = msg; el.hidden = !msg; }
@@ -584,8 +622,8 @@
     if (!one.trim() || !two.trim()) { showErr(err, 'bad_input'); return; }
     var tk = showLoader('Wrapping both years');
     try {
-      var A = await getWrap(one, function (p) { onProgress({ count: p.count, stage: 'First wallet: ' + (p.stage || '') }); }, tk);
-      var B = await getWrap(two, function (p) { onProgress({ count: p.count, stage: 'Second wallet: ' + (p.stage || '') }); }, tk);
+      var A = await getWrap(one, function (p) { onProgress({ count: p.count, stage: 'Player one: ' + (p.stage || '') }); }, tk);
+      var B = await getWrap(two, function (p) { onProgress({ count: p.count, stage: 'Player two: ' + (p.stage || '') }); }, tk);
       if (tk.cancelled) return;
       await hideLoader(true);
       showVersus(A, B);
@@ -621,6 +659,8 @@
     for (var j = n; j >= 0; j--) pts.push((j / n * 100).toFixed(2) + '% ' + (j % 2 ? '100%' : '97.4%'));
     $('#pack').style.clipPath = 'polygon(' + pts.join(',') + ')';
   })();
+
+  route();
 
   // Shared links: ?u=username starts a wrap straight away.
   var u = new URLSearchParams(location.search).get('u');

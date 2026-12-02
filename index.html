@@ -18,12 +18,12 @@
 window.PW_CONFIG = {
   year: 2026,
   brand: 'Pump Wrapped',
-  site: '',            // e.g. 'https://yourdomain.xyz' (used in share text; defaults to this page's address)
+  site: 'https://pumpwrapped.site',   // your domain, used in the share text
   xUrl: '',            // your X profile link; leave empty to hide the link
   coin: { ca: '', symbol: '' },   // paste your contract address to show the coin block
   maxTx: 60000,        // stop reading a wallet after this many transactions
   maxCoins: 600,       // coins to price per wallet, biggest positions first
-  api: ''              // your Vercel link, e.g. 'https://pumpwrapped.vercel.app' (needed on GitHub Pages)
+  api: ''              // your Vercel link, as Vercel shows it under Domains, e.g. 'https://pumpwrapped-abc123.vercel.app'
 };
 </script>
 
@@ -53,9 +53,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* top bar */
 .top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem 0}
 .brand{font-family:var(--display);font-size:1.45rem;text-decoration:none;display:inline-flex;align-items:center;gap:.6rem;line-height:1;white-space:nowrap}
-.top nav{display:flex;gap:1.4rem;font-weight:600;font-size:.98rem;white-space:nowrap}
-.top nav a{text-decoration:none;border-bottom:2px solid transparent}
-.top nav a:hover{border-bottom-color:var(--ink)}
+.tabs-top{display:flex;align-items:center;gap:.25rem;background:rgba(255,255,255,.4);padding:.3rem;border-radius:999px}
+.tabs-top a{text-decoration:none;font-weight:700;font-size:.95rem;padding:.45rem .95rem;border-radius:999px;white-space:nowrap}
+.tabs-top a:hover{background:rgba(255,255,255,.4)}
+.tabs-top a[aria-current=page]{background:var(--ink);color:var(--yellow)}
 
 /* hero */
 .hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:2rem;align-items:center;padding:2.2rem 0 5rem}
@@ -85,12 +86,13 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .card-peek{position:absolute;inset:0;border-radius:16px;background:var(--paper);border:3px solid var(--ink);transform:rotate(7deg) translate(20%,-17%);padding:.75rem 1rem;font-weight:700;font-size:.92rem;text-align:right;white-space:nowrap}
 .card-peek b{font-family:var(--display);font-weight:400;font-size:1.25rem;line-height:1;color:var(--pink-deep)}
 .card-peek.two{background:var(--mint);transform:rotate(-13deg) translate(-24%,-4%)}
-.pack{position:absolute;inset:0;background:var(--yellow);transform:rotate(-5deg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
-.pack .band{position:absolute;left:0;right:0;top:15%;background:var(--red);color:var(--paper);font-family:var(--display);font-size:.95rem;padding:.3rem 0;white-space:nowrap;overflow:hidden;letter-spacing:.06em}
-.pack .name{font-family:var(--display);font-size:clamp(2.2rem,5vw,3.3rem);line-height:.86;margin-top:1.4rem}
+.pack{position:absolute;inset:0;background:linear-gradient(165deg,#FFE968 0%,#FFE14A 45%,#F7CC2B 100%);transform:rotate(-5deg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.pack .tear{position:absolute;left:0;right:0;top:16%;border-top:3px dashed rgba(27,20,100,.45)}
+.pack .sheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.75) 47%,rgba(255,255,255,.2) 52%,transparent 58%) 100% 0/260% 100% no-repeat}
+.pack .name{font-family:var(--display);font-size:clamp(2.2rem,5vw,3.3rem);line-height:.86;margin-top:.9rem}
 .pack .yr{font-family:var(--display);font-size:clamp(3.4rem,8vw,5.2rem);line-height:1;color:var(--pink-deep)}
 .pack .small{font-weight:700;font-size:.9rem;margin-top:.4rem}
-.pack .open{position:absolute;bottom:11%;font-weight:800;font-size:.9rem;background:var(--ink);color:var(--yellow);padding:.4rem .8rem;border-radius:999px}
+.pack .open{position:absolute;top:16%;left:50%;transform:translate(-50%,-50%);font-weight:800;font-size:.9rem;background:var(--ink);color:var(--yellow);padding:.4rem .9rem;border-radius:999px;white-space:nowrap}
 
 /* bands */
 .band-sec{padding:4.5rem 0}
@@ -245,13 +247,51 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
 .check input{width:1.2rem;height:1.2rem;accent-color:var(--ink)}
 .row{display:flex;flex-wrap:wrap;gap:.6rem}
 .note{font-size:.92rem;margin-top:.9rem;opacity:.85;min-height:1.4em}
-.vs-table{width:100%;border-collapse:collapse;font-weight:600}
-.vs-table th{font-family:var(--display);font-weight:400;font-size:1.2rem;text-align:right;padding:.4rem .5rem;max-width:11ch;overflow:hidden;text-overflow:ellipsis}
-.vs-table th:first-child{text-align:left}
-.vs-table td{padding:.6rem .5rem;border-top:2px solid var(--pink-pale);text-align:right;font-variant-numeric:tabular-nums}
-.vs-table td:first-child{text-align:left;font-weight:500}
-.vs-table td.win{background:var(--yellow);font-weight:800}
-.verdict{font-family:var(--display);font-size:1.6rem;line-height:1.05;margin:1.1rem 0}
+/* battle page */
+body[data-view=battle]{background-color:var(--ink);color:var(--paper);background-image:radial-gradient(rgba(255,255,255,.08) 1.6px,transparent 1.8px)}
+body[data-view=battle] .tabs-top{background:rgba(255,255,255,.1)}
+body[data-view=battle] .tabs-top a:hover{background:rgba(255,255,255,.12)}
+body[data-view=battle] .tabs-top a[aria-current=page]{background:var(--yellow);color:var(--ink)}
+body[data-view=battle] :focus-visible{outline-color:var(--yellow)}
+body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
+.arena{padding:2.2rem 0 5rem;min-height:calc(100dvh - 76px)}
+.arena-head{text-align:center;margin-bottom:2.6rem}
+.arena-head h1{font-size:clamp(2.8rem,7vw,5.4rem);color:var(--yellow)}
+.arena-head p{margin-top:.7rem;font-weight:600;font-size:1.1rem;opacity:.85}
+.fight{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"p1 vs p2" "go go go";gap:1.6rem 1.3rem;align-items:center;max-width:60rem;margin:0 auto}
+.fighter{border-radius:22px;padding:1.3rem 1.3rem 1.5rem;color:var(--ink)}
+.fighter.p1{grid-area:p1;background:var(--pink);transform:rotate(-2deg)}
+.fighter.p2{grid-area:p2;background:var(--mint);transform:rotate(2deg)}
+.fighter label{font-family:var(--display);font-weight:400;font-size:1.8rem;line-height:1;margin-bottom:.9rem}
+.fighter .field{padding:.3rem .3rem .3rem 1rem}
+.fighter .field input{padding:.65rem .2rem}
+.vs-burst{grid-area:vs;width:124px;aspect-ratio:1;display:grid;place-items:center;background:var(--red);clip-path:polygon(50.0% 0.0%,58.7% 12.0%,71.7% 5.0%,74.3% 19.5%,89.1% 18.8%,85.1% 33.1%,98.7% 38.9%,89.0% 50.0%,98.7% 61.1%,85.1% 66.9%,89.1% 81.2%,74.3% 80.5%,71.7% 95.0%,58.7% 88.0%,50.0% 100.0%,41.3% 88.0%,28.3% 95.0%,25.7% 80.5%,10.9% 81.2%,14.9% 66.9%,1.3% 61.1%,11.0% 50.0%,1.3% 38.9%,14.9% 33.1%,10.9% 18.8%,25.7% 19.5%,28.3% 5.0%,41.3% 12.0%);transform:rotate(-8deg)}
+.vs-burst span{font-family:var(--display);font-size:2.6rem;line-height:1;color:var(--yellow);transform:rotate(8deg)}
+.fight-btn{grid-area:go;justify-self:center;min-width:17rem;font-size:1.3rem;padding:1rem 2rem;background:var(--yellow);color:var(--ink)}
+.arena .err{max-width:36rem;margin:1.4rem auto 0;background:var(--paper);color:var(--ink)}
+@keyframes fromL{from{opacity:0;transform:translateX(-70px) rotate(-9deg)}}
+@keyframes fromR{from{opacity:0;transform:translateX(70px) rotate(9deg)}}
+.board{background:var(--paper);color:var(--ink);border-radius:24px;padding:1.6rem 1.7rem 1.5rem;max-width:48rem;margin:0 auto}
+.board-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:1rem;padding-bottom:1.1rem;border-bottom:3px solid var(--ink)}
+.side{display:flex;align-items:center;gap:.7rem;min-width:0}
+.side.r{justify-content:flex-end}
+.side b{font-family:var(--display);font-weight:400;font-size:1.35rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ava{width:52px;height:52px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-family:var(--display);font-size:1.4rem;overflow:hidden;flex:none}
+.ava > *{grid-area:1/1}
+.ava img{width:100%;height:100%;object-fit:cover}
+.ava.a{background:var(--pink)} .ava.b{background:var(--mint)}
+.score{display:flex;align-items:center;gap:.55rem;font-family:var(--display)}
+.score b{font-weight:400;font-size:3.4rem;line-height:1}
+.score i{display:block;width:.95rem;height:.32rem;border-radius:3px;background:currentColor;opacity:.35}
+.board:focus{outline:none}
+.rows{list-style:none;padding:0;margin:.3rem 0 0}
+.rows li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.8rem;padding:.55rem 0;border-bottom:2px solid rgba(27,20,100,.1)}
+.rows .k{font-weight:600;font-size:.95rem;text-align:center;opacity:.75}
+.rows .v{font-weight:700;font-variant-numeric:tabular-nums;justify-self:start;padding:.25rem .65rem;border-radius:999px;white-space:nowrap}
+.rows .v.r{justify-self:end}
+.rows .v.win{background:var(--yellow);font-weight:800}
+.board .verdict{font-family:var(--display);font-size:2.1rem;line-height:1.05;margin:1.3rem 0 1.1rem}
+.board .row{display:flex;flex-wrap:wrap;gap:.6rem}
 
 /* ---- motion ---- */
 @keyframes fade{from{opacity:0}}
@@ -308,7 +348,17 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
   .pack-wrap{animation:punch .85s .25s both}
   .pack{animation:wiggle 5.5s 1.2s ease-in-out infinite}
   .pack-btn:hover .pack{animation-play-state:paused}
+  .pack .sheen{animation:glint 1.4s 1.3s ease-in-out both}
+  .arena.enter .arena-head{animation:rise .5s both}
+  .arena.enter .p1{animation:fromL .6s .1s cubic-bezier(.2,1.2,.3,1) both}
+  .arena.enter .p2{animation:fromR .6s .1s cubic-bezier(.2,1.2,.3,1) both}
+  .arena.enter .vs-burst{animation:punch .6s .45s both}
+  .arena.enter .fight-btn{animation:rise .5s .6s both}
+  .board.enter .score{animation:punch .6s .1s both}
+  .board.enter .rows li{animation:rise .45s both;animation-delay:calc(.2s + var(--i,0) * .08s)}
+  .board.enter .verdict{animation:punch .6s .95s both}
 }
+@keyframes glint{from{background-position:100% 0}to{background-position:0 0}}
 
 @media (max-width:900px){
   .hero{grid-template-columns:1fr;padding-bottom:3.5rem}
@@ -317,8 +367,6 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
   .card-peek{transform:rotate(7deg) translate(9%,-17%)}
   .types{grid-template-columns:repeat(3,minmax(0,1fr))}
   .peek-row{grid-template-columns:repeat(3,minmax(0,1fr));max-width:36rem;gap:1rem .9rem}
-  .battle{grid-template-columns:1fr}
-  .battle .vs{text-align:center}
   .nav-btn{display:none}
 }
 @media (max-width:640px){
@@ -331,11 +379,26 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
   .field .at{padding-left:.6rem}
   .field input{flex:1 1 60%}
   .field .btn{flex:1 1 100%;text-align:center}
-  .top nav a.hide-s{display:none}
   .brand{font-size:1.2rem;gap:.4rem}
+  .tabs-top a{font-size:.85rem;padding:.4rem .7rem}
+  .fight{grid-template-columns:1fr;grid-template-areas:"p1" "vs" "p2" "go";gap:1rem}
+  .vs-burst{justify-self:center;width:88px}
+  .vs-burst span{font-size:1.9rem}
+  .fight-btn{width:100%;min-width:0}
+  .fighter label{font-size:1.45rem}
+  .board{padding:1.2rem 1rem}
+  .side{flex-direction:column;align-items:flex-start;gap:.35rem}
+  .side.r{flex-direction:column-reverse;align-items:flex-end}
+  .side b{font-size:.85rem;max-width:100%}
+  .ava{width:38px;height:38px;font-size:1.1rem;border-width:2.5px}
+  .score b{font-size:2.4rem}
+  .score i{width:.7rem;height:.26rem}
+  .rows li{gap:.4rem}
+  .rows .k{font-size:.78rem}
+  .rows .v{font-size:.84rem;padding:.2rem .45rem}
+  .board .verdict{font-size:1.6rem}
   .card-peek{font-size:.8rem;padding:.65rem .8rem;transform:rotate(7deg) translate(3%,-15%)}
   .card-peek b{font-size:1.1rem}
-  .top nav{font-size:.9rem}
   .frame{border-radius:0;width:100vw;height:100dvh}
 }
 @media (prefers-reduced-motion:no-preference){ .bubble.live{animation:breathe 1.6s ease-in-out infinite} }
@@ -358,13 +421,17 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
 
 <div class="inner">
   <header class="top">
-    <a class="brand" href="./" data-brand>Pump Wrapped</a>
-    <nav>
-      <a href="#battle">Battle a friend</a>
+    <a class="brand" href="#year" data-brand>Pump Wrapped</a>
+    <nav class="tabs-top" aria-label="Pages">
+      <a href="#year" data-view="year" aria-current="page">Your year</a>
+      <a href="#battle" data-view="battle">Battle</a>
       <a href="#" id="x-link" target="_blank" rel="noopener" hidden>X</a>
     </nav>
   </header>
+</div>
 
+<div id="view-year">
+<div class="inner">
   <main class="hero">
     <div>
       <h1>Rip open <span>your <b data-year style="font-weight:400">2026</b>.</span></h1>
@@ -386,11 +453,12 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
         <span class="card-peek two"></span>
         <span class="card-peek">This year you made <b>???</b> trades</span>
         <span class="pack" id="pack">
-          <span class="band" aria-hidden="true">BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT</span>
-          <span class="name" data-brand-stack>Pump<br>Wrapped</span>
+          <span class="tear" aria-hidden="true"></span>
+          <span class="open">Tear here</span>
+          <span class="name">Pump<br>Wrapped</span>
           <span class="yr" data-year>2026</span>
           <span class="small">Every trade inside</span>
-          <span class="open">Tear here</span>
+          <span class="sheen" aria-hidden="true"></span>
         </span>
       </button>
     </div>
@@ -426,20 +494,6 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
   </div>
 </section>
 
-<section class="band-sec b-yellow" id="battle">
-  <div class="inner">
-    <h2>Battle a friend</h2>
-    <form class="battle" id="battle-form" novalidate>
-      <div class="field"><span class="at" aria-hidden="true">@</span><label class="sr" for="b1">Your username or wallet</label><input id="b1" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="you" maxlength="120"></div>
-      <span class="vs" aria-hidden="true">vs</span>
-      <div class="field"><span class="at" aria-hidden="true">@</span><label class="sr" for="b2">Their username or wallet</label><input id="b2" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="them" maxlength="120"></div>
-      <button class="btn" type="submit">Fight</button>
-    </form>
-    <p class="err" id="battle-err" role="alert" hidden></p>
-    <p class="sec-note">Both years side by side, scored stat by stat.</p>
-  </div>
-</section>
-
 <section class="band-sec b-ink on-dark" id="coin" hidden>
   <div class="inner">
     <h2 id="coin-title">The coin</h2>
@@ -463,6 +517,31 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
     </div>
   </div>
 </section>
+
+</div>
+
+<main id="view-battle" class="arena" hidden>
+  <div class="inner">
+    <div class="arena-head">
+      <h1>Battle a friend</h1>
+      <p>Both years, scored stat by stat.</p>
+    </div>
+    <form class="fight" id="battle-form" novalidate>
+      <div class="fighter p1">
+        <label for="b1">Player one</label>
+        <div class="field"><span class="at" aria-hidden="true">@</span><input id="b1" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="you" maxlength="120"></div>
+      </div>
+      <div class="vs-burst" aria-hidden="true"><span>VS</span></div>
+      <div class="fighter p2">
+        <label for="b2">Player two</label>
+        <div class="field"><span class="at" aria-hidden="true">@</span><input id="b2" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="them" maxlength="120"></div>
+      </div>
+      <button class="btn fight-btn" type="submit">Fight</button>
+    </form>
+    <p class="err" id="battle-err" role="alert" hidden></p>
+    <div class="board" id="battle-result" aria-live="polite" hidden></div>
+  </div>
+</main>
 
 <footer class="on-dark">
   <div class="inner foot">
@@ -511,15 +590,6 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
       <a class="btn alt" id="post-x" target="_blank" rel="noopener">Post on X</a>
     </div>
     <p class="note" id="share-note">Copy the image, open the post, then paste it in with Ctrl+V.</p>
-  </div>
-</div>
-
-<!-- battle result -->
-<div class="overlay scrim" id="versus" hidden role="dialog" aria-modal="true" aria-labelledby="vs-h">
-  <div class="panel">
-    <button class="x-btn" type="button" data-close aria-label="Close">&times;</button>
-    <h2 id="vs-h">The fight</h2>
-    <div id="vs-body"></div>
   </div>
 </div>
 

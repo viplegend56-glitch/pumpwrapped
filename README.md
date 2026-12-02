@@ -1,6 +1,6 @@
 # Pump Wrapped
 
-Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. Read-only: no wallet connect, nothing to sign.
+Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. The **Battle** page (`/#battle`, a tab in the top bar) puts two wallets' years side by side and scores them. Read-only: no wallet connect, nothing to sign.
 
 Not affiliated with pump.fun; the footer says so in one line.
 
@@ -12,8 +12,8 @@ Keep every file where it is.
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The whole site. Its settings are the `PW_CONFIG` block near the top |
-| `app.js` | Runs the page: the lookup, the story cards, sharing and battles |
+| `index.html` | The whole site: the **Your year** page and the **Battle** page. Its settings are the `PW_CONFIG` block near the top |
+| `app.js` | Runs the pages: the lookup, the story cards, sharing, battles and switching between the two pages |
 | `engine.js` | The maths that turns a wallet's trades into the wrap |
 | `api/profile.js`, `api/txs.js`, `api/tokens.js` | The server on Vercel: the pump.fun profile, the year's transactions, and prices |
 | `lib/` | Shared server code for the `api` folder |
@@ -26,12 +26,12 @@ Keep every file where it is.
 
 GitHub Pages serves the pages. Vercel runs the `api` folder. Menu names on these sites change now and then, so a label may differ slightly.
 
-1. **Upload the files.** In the repository, open **Add file**, **Upload files**, and drag in every file plus the `api`, `lib` and `test` folders (drag the folders themselves, so GitHub keeps them as folders). Commit. If the repository still has a `public` folder or a `sample.js` at the top from an earlier version, delete them. Don't delete `CNAME`.
+1. **Upload the files.** In the repository, open **Add file**, **Upload files**, and drag in every file plus the `api`, `lib` and `test` folders (drag the folders themselves, so GitHub keeps them as folders). Commit. If the repository still has a `public` folder or a `sample.js` at the top from an earlier version, delete them (open the file or folder, then the **…** menu, **Delete**): the old pages in them are still reachable otherwise. Don't delete `CNAME`.
 2. **GitHub Pages.** **Settings**, **Pages**, **Deploy from a branch**, `main`, `/ (root)`. If your domain was showing this README, this is already set.
 3. **Vercel.** On <https://vercel.com>: **Add New**, **Project**, and import the same repository. Leave the framework as **Other** and every build setting empty. **Deploy**.
 4. **The Helius key.** In the Vercel project: **Settings**, **Environment Variables**, add `HELIUS_API_KEY` with your key from <https://dashboard.helius.dev>. Then **Deployments**, the newest one, the **…** menu, **Redeploy**.
-5. **Check the server.** Open your Vercel link with `/api/profile?user=` and any pump.fun username after it, for example `https://pumpwrapped.vercel.app/api/profile?user=alon` (use your own link). You should see a short block of text that includes that user's `wallet`. The Vercel link on its own also shows the whole site with lookups working.
-6. **Connect the pages to the server.** On GitHub, open `index.html`, click the pencil, and put your Vercel link between the quotes on the `api:` line near the top, like `api: 'https://pumpwrapped.vercel.app'` (your own link). Commit. About a minute later, lookups work on your domain.
+5. **Check the server.** Your Vercel link is on the project's page under **Domains**. `pumpwrapped.vercel.app` belongs to someone else's project, so yours will look more like `pumpwrapped-abc123.vercel.app`. Open it with `/api/profile?user=` and any pump.fun username after it, for example `https://pumpwrapped-abc123.vercel.app/api/profile?user=alon`. You should see a short block of text that includes that user's `wallet`. The Vercel link on its own also shows the whole site with lookups working.
+6. **Connect the pages to the server.** On GitHub, open `index.html`, click the pencil, and put your Vercel link between the quotes on the `api:` line near the top, like `api: 'https://pumpwrapped-abc123.vercel.app'` (your own link). Commit. About a minute later, lookups work on your domain.
 
 Keep the Helius key in Vercel only. Never put it in a file, in the page, or in a chat.
 
@@ -64,12 +64,12 @@ To update the site later, upload the changed files the same way. GitHub Pages an
 | --- | --- |
 | `api` | Your Vercel link. Needed on GitHub Pages; leave it empty when the page itself is on Vercel |
 | `brand`, `year` | The name and year shown everywhere, including the share card |
-| `site` | Your address for the share text. Empty uses the address the page is on |
+| `site` | Your address for the share text. Set to `https://pumpwrapped.site` |
 | `xUrl` | Shows an X link in the top bar when set |
 | `coin.ca`, `coin.symbol` | Paste a contract address to show the coin block with **Copy CA** and **Buy on pump.fun** |
 | `maxTx`, `maxCoins` | How much of a very active wallet to read and price |
 
-Share links work as `https://yourdomain/?u=username`.
+Share links work as `https://pumpwrapped.site/?u=username`, and `https://pumpwrapped.site/#battle` opens the Battle page.
 
 ## Where the data comes from
 
