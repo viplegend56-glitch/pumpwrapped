@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pump Wrapped 2026 (unofficial)</title>
-<meta name="description" content="Paste a pump.fun username and see your 2026: every trade, win, rug and fumble, wrapped into cards you can post. Read-only. Fan-made, not affiliated with pump.fun.">
-<meta property="og:title" content="Pump Wrapped 2026 (unofficial)">
+<title>Pump Wrapped 2026</title>
+<meta name="description" content="Paste a pump.fun username and see your 2026: every trade, win, rug and fumble, wrapped into cards you can post. Read-only, nothing to connect or sign.">
+<meta property="og:title" content="Pump Wrapped 2026">
 <meta property="og:description" content="Your year on pump.fun, wrapped into cards you can post.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FF6FB1">
@@ -53,7 +53,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* top bar */
 .top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem 0}
 .brand{font-family:var(--display);font-size:1.45rem;text-decoration:none;display:inline-flex;align-items:center;gap:.6rem;line-height:1;white-space:nowrap}
-.tag{font-family:var(--body);font-weight:700;font-size:.72rem;background:var(--ink);color:var(--yellow);padding:.28rem .55rem;border-radius:999px;letter-spacing:.02em}
 .top nav{display:flex;gap:1.4rem;font-weight:600;font-size:.98rem;white-space:nowrap}
 .top nav a{text-decoration:none;border-bottom:2px solid transparent}
 .top nav a:hover{border-bottom-color:var(--ink)}
@@ -78,7 +77,6 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .btn[disabled]{opacity:.55;cursor:default;transform:none}
 .hint{font-size:.92rem;margin-top:.7rem;font-weight:500;opacity:.86}
 .err{margin-top:.8rem;background:var(--ink);color:var(--paper);padding:.75rem 1rem;border-radius:14px;font-weight:600;font-size:.98rem}
-.textlink{background:none;border:0;padding:0;margin-top:1.3rem;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 
 /* the pack */
 .pack-wrap{position:relative;height:clamp(340px,44vw,500px);display:grid;place-items:center}
@@ -101,11 +99,7 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .b-ink h2{color:var(--yellow)}
 .b-yellow{background:var(--yellow)}
 .b-paper{background:var(--paper)}
-.strip{background:var(--red);color:var(--paper);font-family:var(--display);font-size:1.25rem;white-space:nowrap;overflow:hidden;padding:.5rem 0;letter-spacing:.08em;user-select:none}
 
-.inside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6rem 3rem;list-style:none;padding:0;margin:0}
-.inside h3{font-size:1.5rem;color:var(--pink);margin-bottom:.3rem}
-.inside p{max-width:44ch;opacity:.92}
 
 .types{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.9rem;list-style:none;padding:0;margin:0}
 .type{aspect-ratio:5/7;border-radius:14px;border:3px solid var(--ink);padding:.9rem;display:flex;flex-direction:column;background:var(--paper)}
@@ -126,12 +120,37 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .coin-block{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center}
 .ca{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95rem;background:var(--paper);color:var(--ink);border-radius:12px;padding:.8rem 1rem;word-break:break-all;flex:1 1 20rem}
 
-.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.8rem 3rem;margin:0}
-.rules dt{font-family:var(--display);font-size:1.35rem;margin-bottom:.3rem}
-.rules dd{margin:0;max-width:52ch}
-footer{background:var(--ink);color:var(--paper);padding:2.2rem 0 2.6rem;font-size:.95rem}
-footer p{max-width:70ch;opacity:.9}
-footer p + p{margin-top:.5rem}
+/* what's in the pack: face-down cards instead of a list */
+.peek-row{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.1rem}
+.pk{aspect-ratio:5/7;border-radius:14px;padding:.9rem .85rem 1rem;display:flex;flex-direction:column;justify-content:flex-end;color:var(--ink);position:relative;overflow:hidden}
+.pk::before{content:"?";position:absolute;top:-.1em;right:.06em;font-family:var(--display);font-size:7.5rem;line-height:1;opacity:.14;pointer-events:none}
+.pk b{font-family:var(--display);font-weight:400;font-size:clamp(1.9rem,3vw,2.7rem);line-height:.95;white-space:nowrap;position:relative}
+.pk span{font-weight:700;font-size:.92rem;line-height:1.2;margin-top:.4rem;position:relative}
+.pk.bg-red{color:var(--paper)}
+.pk.pale{background-color:var(--pink-pale)}
+.pk:nth-child(1){transform:rotate(-3deg)}
+.pk:nth-child(2){transform:rotate(2deg) translateY(10px)}
+.pk:nth-child(3){transform:rotate(-1.5deg)}
+.pk:nth-child(4){transform:rotate(2.5deg) translateY(8px)}
+.pk:nth-child(5){transform:rotate(-2deg)}
+.pk:nth-child(6){transform:rotate(1.5deg) translateY(10px)}
+
+/* how we count: five questions, closed until tapped */
+.faq{max-width:46rem}
+.faq details{border-bottom:2.5px solid rgba(27,20,100,.15)}
+.faq details:first-child{border-top:2.5px solid rgba(27,20,100,.15)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1.05rem .1rem;font-family:var(--display);font-size:1.3rem;line-height:1.15}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-family:var(--body);font-weight:800;font-size:1.7rem;line-height:1;flex:none;transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq p{padding:0 .1rem 1.15rem;max-width:58ch}
+
+footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-size:.95rem}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:.6rem 1.5rem;flex-wrap:wrap}
+.foot-brand{font-family:var(--display);font-size:1.2rem;color:var(--yellow)}
+.foot p{opacity:.85}
+@keyframes nudge{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.field.nudge{animation:nudge .36s ease}
 
 /* overlays */
 .overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center}
@@ -162,6 +181,7 @@ footer p + p{margin-top:.5rem}
 .slide > .s-deco{position:absolute;z-index:0;right:-25%;bottom:-11%;width:74cqw;aspect-ratio:1;pointer-events:none}
 .s-deco.bub{border-radius:50%;border:4px solid currentColor;background:radial-gradient(ellipse 9% 5% at 27% 20%,rgba(255,255,255,.95) 0 98%,transparent 100%),radial-gradient(circle at 17% 31%,rgba(255,255,255,.9) 0 1.6%,transparent 1.9%),rgba(255,255,255,.2)}
 .s-deco.burst{opacity:.38}
+.slide > .s-deco.burst{bottom:3%}
 .x-btn:focus-visible{outline-color:currentColor}
 .s-kicker{font-size:1.4rem;font-weight:700;line-height:1.25;max-width:20ch}
 .s-big{font-family:var(--display);font-size:5.4rem;line-height:.95;white-space:nowrap;margin:.5rem 0 .7rem}
@@ -278,7 +298,6 @@ footer p + p{margin-top:.5rem}
 .play .share-thumb{animation:punch .6s .35s both}
 .slide:not(.play) .popme{display:none}
 .frame.paused *{animation-play-state:paused!important}
-.strip span{display:inline-block;animation:marquee 45s linear infinite}
 .pause-btn{right:54px}
 .pause-btn::before{content:"";display:block;margin:auto;width:5px;height:15px;border-left:5px solid currentColor;border-right:5px solid currentColor}
 .pause-btn[aria-pressed=true]::before{width:0;height:0;border:0;border-left:14px solid currentColor;border-top:9px solid transparent;border-bottom:9px solid transparent}
@@ -286,7 +305,6 @@ footer p + p{margin-top:.5rem}
   .hero h1{animation:rise .7s .05s both}
   .hero .lede{animation:rise .6s .2s both}
   .hero form{animation:rise .6s .32s both}
-  .hero .textlink{animation:rise .6s .44s both}
   .pack-wrap{animation:punch .85s .25s both}
   .pack{animation:wiggle 5.5s 1.2s ease-in-out infinite}
   .pack-btn:hover .pack{animation-play-state:paused}
@@ -298,12 +316,16 @@ footer p + p{margin-top:.5rem}
   .pack-btn{width:210px}
   .card-peek{transform:rotate(7deg) translate(9%,-17%)}
   .types{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .peek-row{grid-template-columns:repeat(3,minmax(0,1fr));max-width:36rem;gap:1rem .9rem}
   .battle{grid-template-columns:1fr}
   .battle .vs{text-align:center}
   .nav-btn{display:none}
 }
 @media (max-width:640px){
-  .inside,.rules{grid-template-columns:1fr}
+  .pk b{font-size:1.7rem}
+  .pk span{font-size:.8rem}
+  .pk::before{font-size:5.2rem}
+  .faq summary{font-size:1.15rem}
   .types{grid-template-columns:repeat(2,minmax(0,1fr))}
   .field{flex-wrap:wrap;border-radius:26px;padding:.4rem}
   .field .at{padding-left:.6rem}
@@ -311,6 +333,8 @@ footer p + p{margin-top:.5rem}
   .field .btn{flex:1 1 100%;text-align:center}
   .top nav a.hide-s{display:none}
   .brand{font-size:1.2rem;gap:.4rem}
+  .card-peek{font-size:.8rem;padding:.65rem .8rem;transform:rotate(7deg) translate(3%,-15%)}
+  .card-peek b{font-size:1.1rem}
   .top nav{font-size:.9rem}
   .frame{border-radius:0;width:100vw;height:100dvh}
 }
@@ -334,10 +358,9 @@ footer p + p{margin-top:.5rem}
 
 <div class="inner">
   <header class="top">
-    <a class="brand" href="./"><span data-brand>Pump Wrapped</span> <span class="tag">unofficial</span></a>
+    <a class="brand" href="./" data-brand>Pump Wrapped</a>
     <nav>
-      <a href="#battle" class="hide-s">Battle a friend</a>
-      <a href="#rules">How we count</a>
+      <a href="#battle">Battle a friend</a>
       <a href="#" id="x-link" target="_blank" rel="noopener" hidden>X</a>
     </nav>
   </header>
@@ -353,22 +376,21 @@ footer p + p{margin-top:.5rem}
           <input id="user" name="user" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username" maxlength="120">
           <button class="btn" type="submit">Unwrap my year</button>
         </div>
-        <p class="hint">Read-only. No wallet connect, nothing to sign, and never paste a seed phrase here or anywhere. Takes about a minute.</p>
+        <p class="hint">Read-only: nothing to connect or sign. Never paste a seed phrase.</p>
         <p class="err" id="form-err" role="alert" hidden></p>
       </form>
-      <button class="textlink" type="button" data-sample>See a sample year first</button>
     </div>
 
     <div class="pack-wrap">
-      <button class="pack-btn" type="button" data-sample aria-label="Open a sample year">
+      <button class="pack-btn" type="button" id="pack-btn" aria-label="Open your year">
         <span class="card-peek two"></span>
         <span class="card-peek">This year you made <b>???</b> trades</span>
         <span class="pack" id="pack">
           <span class="band" aria-hidden="true">BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT</span>
           <span class="name" data-brand-stack>Pump<br>Wrapped</span>
           <span class="yr" data-year>2026</span>
-          <span class="small">15 cards inside</span>
-          <span class="open">Tear here for a sample</span>
+          <span class="small">Every trade inside</span>
+          <span class="open">Tear here</span>
         </span>
       </button>
     </div>
@@ -378,19 +400,16 @@ footer p + p{margin-top:.5rem}
 <section class="band-sec b-ink on-dark" id="inside">
   <div class="inner">
     <h2>What's in the pack</h2>
-    <ul class="inside">
-      <li><h3>Your wallet, read for you</h3><p>We turn your username into its wallet, link it on Solscan, and read every transaction it made this year.</p></li>
-      <li><h3>Profit and loss</h3><p>Realized SOL, month by month, with your best and worst day called out.</p></li>
-      <li><h3>Win rate</h3><p>How many of the coins you fully sold actually made money.</p></li>
-      <li><h3>Best and worst trade</h3><p>The coin that paid for the year and the one you would rather forget.</p></li>
-      <li><h3>Rugs eaten</h3><p>Every coin that took 80% or more off you and is now worth nothing.</p></li>
-      <li><h3>Left on the table</h3><p>What the coins you sold went on to be worth at their top, on top of what you got.</p></li>
-      <li><h3>Your pump.fun dev record</h3><p>Coins you launched this year, how many graduated, and your best one’s peak.</p></li>
-      <li><h3>Your trader type</h3><p>One of six cards, picked by how you actually traded. Not by how you think you trade.</p></li>
+    <ul class="peek-row">
+      <li class="pk bg-yellow dots"><b>???</b><span>trades</span></li>
+      <li class="pk bg-mint"><b>??.?</b><span>SOL profit</span></li>
+      <li class="pk bg-pink dots"><b>??%</b><span>win rate</span></li>
+      <li class="pk bg-paper"><b>??x</b><span>best trade</span></li>
+      <li class="pk bg-red"><b>??</b><span>rugs eaten</span></li>
+      <li class="pk pale"><b>$??K</b><span>left on the table</span></li>
     </ul>
   </div>
 </section>
-<div class="strip" aria-hidden="true"><span id="strip-text">BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT </span></div>
 
 <section class="band-sec" id="types">
   <div class="inner">
@@ -417,7 +436,7 @@ footer p + p{margin-top:.5rem}
       <button class="btn" type="submit">Fight</button>
     </form>
     <p class="err" id="battle-err" role="alert" hidden></p>
-    <p class="sec-note">We wrap both years and put them side by side: who made money, who ate more rugs, who fumbled harder.</p>
+    <p class="sec-note">Both years side by side, scored stat by stat.</p>
   </div>
 </section>
 
@@ -435,27 +454,20 @@ footer p + p{margin-top:.5rem}
 <section class="band-sec b-paper" id="rules">
   <div class="inner">
     <h2>How we count</h2>
-    <dl class="rules">
-      <div><dt>Which trades count</dt><dd>Every SOL-for-coin swap your wallet made between 1 January and 31 December <span data-year>2026</span> (UTC), on pump.fun or any other Solana venue.</dd></div>
-      <div><dt>What a trade is</dt><dd>A buy is SOL leaving your wallet for exactly one coin. A sell is the reverse. Swaps that touch several coins at once are left out.</dd></div>
-      <div><dt>How profit is measured</dt><dd>Realized only: what you got back minus what you paid, fees and tips included. Coins you still hold don't count either way, unless the coin is dead, in which case the rest is a loss.</dd></div>
-      <div><dt>Win rate</dt><dd>The share of coins you fully sold, or held to zero, that ended in profit.</dd></div>
-      <div><dt>Rugs eaten</dt><dd>Coins where you lost 80% or more and the coin is now worth under $15K.</dd></div>
-      <div><dt>Left on the table</dt><dd>For each sell of a pump.fun coin: the coins you sold times how far the price climbed afterwards, from your sale price to its highest point later, using pump.fun’s price history. We check the 24 coins most likely to have run, so treat it as a minimum.</dd></div>
-      <div><dt>Airdrops and transfers</dt><dd>Coins sent to you for free have no cost, so selling them isn't counted as profit. Coins you move to another wallet leave the maths without a win or a loss.</dd></div>
-      <div><dt>Coins you launched</dt><dd>Your dev buys and sells count like any other trade. Coins you launched this year get their own card, with how many graduated and your best one’s peak market cap.</dd></div>
-      <div><dt>Stablecoins</dt><dd>Only SOL trades count. Swaps paid in USDC, USDT or USD1 are skipped.</dd></div>
-      <div><dt>Very active wallets</dt><dd>We read your most recent 60,000 transactions of the year and price your 600 biggest positions. If you hit either limit, your wrap says so.</dd></div>
-      <div><dt>Dollar amounts</dt><dd>Converted at today's SOL price, so treat them as a rough guide. SOL figures are exact.</dd></div>
-      <div><dt>Privacy</dt><dd>We only read public data: your pump.fun profile and price history, the Solana chain and DexScreener prices. We keep no database of wallets. Your finished wrap is saved in your own browser, and pages of chain data are cached briefly to keep things fast.</dd></div>
-    </dl>
+    <div class="faq">
+      <details><summary>What counts as a trade?</summary><p>Swapping SOL for one coin, or one coin back to SOL, during <span data-year>2026</span>. Transfers, airdrops and stablecoin swaps don’t count.</p></details>
+      <details><summary>How is profit worked out?</summary><p>Realized only, fees included. Bags you still hold don’t count unless the coin is dead. Dollar figures use today’s SOL price.</p></details>
+      <details><summary>What’s a rug?</summary><p>A coin you lost 80% or more on that’s now worth under $15K.</p></details>
+      <details><summary>What’s left on the table?</summary><p>What the coins you sold went on to be worth at their top, minus what you got for them. We check your 24 likeliest coins, so it’s a minimum.</p></details>
+      <details><summary>Is it safe?</summary><p>It only reads public data. There’s nothing to connect and nothing to sign.</p></details>
+    </div>
   </div>
 </section>
 
 <footer class="on-dark">
-  <div class="inner">
-    <p><b data-brand>Pump Wrapped</b> is a fan-made tool. It is not affiliated with, endorsed by, or connected to pump.fun, Solana or Solscan.</p>
-    <p>Not financial advice. Memecoin trading can lose all of your money. This site just shows you the receipt.</p>
+  <div class="inner foot">
+    <span class="foot-brand" data-brand>Pump Wrapped</span>
+    <p>Not affiliated with pump.fun. Not financial advice.</p>
   </div>
 </footer>
 
@@ -512,7 +524,6 @@ footer p + p{margin-top:.5rem}
 </div>
 
 <script src="engine.js"></script>
-<script src="sample.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

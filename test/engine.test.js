@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('../engine.js');
-const sample = require('../sample.js');
+const sample = require('./sample.js');
 
 const T0 = Date.UTC(2026, 2, 1) / 1000;
 let n = 0;

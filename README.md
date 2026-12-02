@@ -1,8 +1,8 @@
-# Pump Wrapped (unofficial)
+# Pump Wrapped
 
 Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. Read-only: no wallet connect, nothing to sign.
 
-Fan-made. Not affiliated with pump.fun. The site says so in the header, the footer and on every card.
+Not affiliated with pump.fun; the footer says so in one line.
 
 The pages are plain files that GitHub Pages serves at your domain. The `api` folder runs on Vercel and reads wallets for the pages. Both come from this one repository.
 
@@ -15,19 +15,18 @@ Keep every file where it is.
 | `index.html` | The whole site. Its settings are the `PW_CONFIG` block near the top |
 | `app.js` | Runs the page: the lookup, the story cards, sharing and battles |
 | `engine.js` | The maths that turns a wallet's trades into the wrap |
-| `sample.js` | The made-up wallet behind **See a sample year first** |
 | `api/profile.js`, `api/txs.js`, `api/tokens.js` | The server on Vercel: the pump.fun profile, the year's transactions, and prices |
 | `lib/` | Shared server code for the `api` folder |
 | `vercel.json`, `package.json`, `.vercelignore` | Vercel's settings. There's nothing to install |
 | `.nojekyll` | Tells GitHub Pages to serve the files exactly as they are, instead of turning this README into the home page |
 | `CNAME` | Your domain. GitHub makes this file when you save the domain under **Settings**, **Pages**. Keep it |
-| `server.js`, `test/` | For running it on your own computer, and the tests. Not used online |
+| `server.js`, `test/` | For running it on your own computer, and the tests (`test/sample.js` is a made-up wallet they use). Not used online |
 
 ## Put it online
 
 GitHub Pages serves the pages. Vercel runs the `api` folder. Menu names on these sites change now and then, so a label may differ slightly.
 
-1. **Upload the files.** In the repository, open **Add file**, **Upload files**, and drag in every file plus the `api`, `lib` and `test` folders (drag the folders themselves, so GitHub keeps them as folders). Commit. If the repository still has a `public` folder from the first version, delete it: open it, then the **…** menu, **Delete directory**. Don't delete `CNAME`.
+1. **Upload the files.** In the repository, open **Add file**, **Upload files**, and drag in every file plus the `api`, `lib` and `test` folders (drag the folders themselves, so GitHub keeps them as folders). Commit. If the repository still has a `public` folder or a `sample.js` at the top from an earlier version, delete them. Don't delete `CNAME`.
 2. **GitHub Pages.** **Settings**, **Pages**, **Deploy from a branch**, `main`, `/ (root)`. If your domain was showing this README, this is already set.
 3. **Vercel.** On <https://vercel.com>: **Add New**, **Project**, and import the same repository. Leave the framework as **Other** and every build setting empty. **Deploy**.
 4. **The Helius key.** In the Vercel project: **Settings**, **Environment Variables**, add `HELIUS_API_KEY` with your key from <https://dashboard.helius.dev>. Then **Deployments**, the newest one, the **…** menu, **Redeploy**.
@@ -92,7 +91,7 @@ Each page of 100 transactions is one Helius Enhanced Transactions request, which
 
 ```
 HELIUS_API_KEY=your_key node server.js      # http://localhost:3000
-node --test                                 # 18 tests
+npm test                                    # 18 tests
 ```
 
 The tests cover the profit and loss rules (round trips, average cost, dead coins, airdrops, transfers, stablecoins, left on the table) and the three API routes against canned pump.fun, Helius and DexScreener answers.

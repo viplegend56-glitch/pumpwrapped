@@ -44,8 +44,8 @@
     helius_key: 'Helius rejected the API key. Check HELIUS_API_KEY on the server.',
     helius_busy: 'Too many wraps at once. Give it a minute and try again.',
     helius_error: 'Couldn’t read the chain just now. Try again in a minute.',
-    offline: 'Couldn\u2019t reach the wallet reader. Try again in a minute, or open the sample year.',
-    no_api: 'Live lookups aren\u2019t connected on this copy of the site yet. Open the sample year to see how it looks.',
+    offline: 'Couldn\u2019t reach the wallet reader. Try again in a minute.',
+    no_api: 'Lookups aren\u2019t switched on yet. Check back soon.',
     empty: 'No trades found for this wallet in ' + C.year + '. Check the username, or paste the wallet you actually trade from.',
     cancelled: ''
   };
@@ -55,7 +55,13 @@
     var res;
     try { res = await fetch(API + path, opts); } catch (_) { throw fail('offline'); }
     var body = null;
-    try { body = await res.json(); } catch (_) { throw fail(res.status === 404 || res.status === 405 || res.ok ? 'no_api' : 'helius_error'); }
+    try { body = await res.json(); } catch (_) {
+      if (res.status === 404 || res.status === 405 || res.ok) {
+        console.warn('Pump Wrapped: no wallet reader at ' + (API || location.origin) + '/api. Put your Vercel link in the api setting at the top of index.html.');
+        throw fail('no_api');
+      }
+      throw fail('helius_error');
+    }
     if (!res.ok) throw fail(body && body.error ? body.error : 'helius_error');
     return body;
   }
@@ -128,13 +134,6 @@
     return W;
   }
 
-  function sampleWrap() {
-    var s = window.PWSample(C.year);
-    var W = E.finalize(E.aggregate(s.items, { year: C.year }), s.tokens, { profile: s.profile, solUsd: s.solUsd, now: s.now });
-    W.sample = true;
-    return W;
-  }
-
   /* ---------- loader ---------- */
   var loader = $('#loader'), bubble = $('#bubble'), token = { cancelled: false };
   function showLoader(title) {
@@ -159,12 +158,11 @@
   $('#load-cancel').addEventListener('click', function () { token.cancelled = true; hideLoader(false); });
 
   /* ---------- slides ---------- */
-  function coinChip(c, sample) {
+  function coinChip(c) {
     var letter = esc((c.symbol || c.name || '?').slice(0, 1).toUpperCase());
     var img = c.image ? '<img src="' + esc(c.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '';
     var inner = '<span class="coin-pic" data-l="' + letter + '">' + img + '</span><span class="coin-name">' + esc(coinName(c)) + '</span>' +
       (c.symbol && c.name ? '<small>$' + esc(c.symbol) + '</small>' : '');
-    if (sample) return '<span class="coin">' + inner + '</span>';
     var href = /pump$/.test(c.mint) ? 'https://pump.fun/coin/' + c.mint : 'https://solscan.io/token/' + c.mint;
     return '<a class="coin" href="' + esc(href) + '" target="_blank" rel="noopener">' + inner + '</a>';
   }
@@ -203,14 +201,13 @@
   }
 
   function buildSlides(W) {
-    var S = [], sample = !!W.sample, T = W.totals, name = handle(W);
+    var S = [], T = W.totals, name = handle(W);
     var add = function (bg, html, dark) { S.push({ bg: bg, html: html, dark: !!dark }); };
-    var foot = '<div class="s-foot"><span>' + esc(C.brand) + ' ' + W.year + (sample ? ' (sample year)' : '') + '</span><span>unofficial</span></div>';
+    var foot = '<div class="s-foot"><span>' + esc(C.brand) + ' ' + W.year + '</span><span>' + esc(name) + '</span></div>';
 
     // 1. cover
     var av = W.profile.avatar ? '<img src="' + esc(W.profile.avatar) + '" alt="" referrerpolicy="no-referrer">' : '';
-    var links = sample ? '<p class="s-sub" style="margin-top:1rem">This wallet is made up. Yours gets links to Solscan and its pump.fun profile here.</p>' :
-      '<div class="s-links"><a class="btn" href="https://solscan.io/account/' + esc(W.wallet) + '" target="_blank" rel="noopener">View wallet on Solscan</a>' +
+    var links = '<div class="s-links"><a class="btn" href="https://solscan.io/account/' + esc(W.wallet) + '" target="_blank" rel="noopener">View wallet on Solscan</a>' +
       (W.profile.found ? '<a class="btn ghost" href="' + esc(W.profile.links && W.profile.links.pump || 'https://pump.fun/profile/' + W.wallet) + '" target="_blank" rel="noopener">pump.fun profile</a>' : '') + '</div>';
     add('yellow', '<div class="avatar"><span style="grid-area:1/1">' + esc((W.profile.username || 'P').slice(0, 1).toUpperCase()) + '</span>' + av + '</div>' +
       '<p class="s-kicker">' + esc(name) + '</p><h2 class="s-big" data-fit style="white-space:normal;font-size:4.2rem">Your ' + W.year + ' on pump.fun</h2>' +
@@ -247,12 +244,12 @@
       '<div class="s-art">' + pipsHtml(W.win.rate) + '</div>' + foot, true);
 
     // 6. best trade
-    if (W.best) add('yellow', '<p class="s-kicker">Your best trade</p>' + coinChip(W.best, sample) + '<h2 class="s-big" data-fit data-count>' + sol(W.best.pnl, true) + '</h2>' +
+    if (W.best) add('yellow', '<p class="s-kicker">Your best trade</p>' + coinChip(W.best) + '<h2 class="s-big" data-fit data-count>' + sol(W.best.pnl, true) + '</h2>' +
       '<p class="s-sub"><b>' + sol(W.best.cost) + '</b> in' + (W.best.mult ? ', <b>' + (W.best.mult >= 10 ? Math.round(W.best.mult) : W.best.mult.toFixed(1)) + 'x</b> back' : '') +
       (W.best.hold ? ', held for ' + dur(W.best.hold) : '') + '. Frame this one.</p>' + BUB + foot);
 
     // 7. worst trade
-    if (W.worst) add('red', '<p class="s-kicker">And your worst</p>' + coinChip(W.worst, sample) + '<h2 class="s-big" data-fit data-count>' + sol(W.worst.pnl) + '</h2>' +
+    if (W.worst) add('red', '<p class="s-kicker">And your worst</p>' + coinChip(W.worst) + '<h2 class="s-big" data-fit data-count>' + sol(W.worst.pnl) + '</h2>' +
       '<p class="s-sub"><b>' + sol(W.worst.cost) + '</b> in, <b>' + sol(Math.max(0, W.worst.cost + W.worst.pnl)) + '</b> back.' +
       (W.worst.dead ? ' The coin is dead now.' : '') + ' We don’t have to talk about it.</p>' + BURST + foot, true);
 
@@ -269,7 +266,7 @@
       '<ul class="facts"><li>Biggest fumble <b>' + esc(coinName(W.fumble.coin)) + '</b></li><li>You sold for <b>' + usd(W.fumble.soldUsd) + '</b></li><li>Worth at the top <b>' + usd(W.fumble.usd + W.fumble.soldUsd) + '</b></li></ul>' + BURST + foot);
 
     // 10. most aped
-    if (W.aped) add('yellow', '<p class="s-kicker">The one you couldn’t leave alone</p>' + coinChip(W.aped, sample) + '<h2 class="s-big" data-fit data-count>' + plural(W.aped.trades, 'trade') + '</h2>' +
+    if (W.aped) add('yellow', '<p class="s-kicker">The one you couldn’t leave alone</p>' + coinChip(W.aped) + '<h2 class="s-big" data-fit data-count>' + plural(W.aped.trades, 'trade') + '</h2>' +
       '<p class="s-sub">' + int(W.aped.buys) + ' buys and ' + int(W.aped.sells) + ' sells on one coin, for a net <b>' + sol(W.aped.pnl || 0, true) + '</b>.</p>' + BUB + foot);
 
     // 11. hold time
@@ -297,7 +294,7 @@
     // 15. share
     add('yellow', '<p class="s-kicker">That was your ' + W.year + '.</p><canvas class="share-thumb" data-thumb width="1200" height="675" aria-label="Your share card"></canvas>' +
       '<div class="s-links"><button class="btn" type="button" data-share>Share this card</button>' +
-      (sample ? '<button class="btn ghost" type="button" data-own>Unwrap my own</button>' : '<a class="btn ghost" href="https://solscan.io/account/' + esc(W.wallet) + '" target="_blank" rel="noopener">Solscan</a>') + '</div>' +
+      '<a class="btn ghost" href="https://solscan.io/account/' + esc(W.wallet) + '" target="_blank" rel="noopener">Solscan</a></div>' +
       '<ul class="facts" style="margin-top:1.6rem">' + W.top.winners.slice(0, 3).map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl, true) + '</b></li>'; }).join('') +
       W.top.losers.slice(0, 3).map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl) + '</b></li>'; }).join('') + '</ul>' + foot);
     return S;
@@ -402,7 +399,6 @@
     var t = e.target;
     if (t.closest('#story-pause')) { setPaused(!st.userPaused); return; }
     if (t.closest('[data-share]')) { openShare(st.W); return; }
-    if (t.closest('[data-own]')) { closeStory(); $('#user').focus(); return; }
     if (t.closest('a,button')) return;
     if (performance.now() - downAt > 350) return;                 // that was a hold, not a tap
     var box = frame.getBoundingClientRect();
@@ -461,17 +457,12 @@
     g.textBaseline = 'alphabetic'; g.fillStyle = INK;
     g.font = (X ? 38 : 60) + 'px ' + DISP;
     var brand = C.brand + ' ' + W.year; g.fillText(brand, pad, y);
-    var bw = g.measureText(brand).width, chipH = X ? 30 : 46;
-    g.font = '700 ' + (X ? 18 : 28) + 'px ' + BODY;
-    var cw = g.measureText('unofficial').width + chipH;
-    rr(g, pad + bw + 16, y - chipH + 2, cw, chipH, chipH / 2); g.fill();
-    g.fillStyle = YELLOW; g.fillText('unofficial', pad + bw + 16 + chipH / 2, y - chipH * 0.27);
 
     var colW = X ? 520 : w - pad * 2;
     g.fillStyle = INK;
     y += X ? 108 : 150;
     g.font = '700 ' + (X ? 30 : 48) + 'px ' + BODY;
-    g.fillText(handle(W) + (W.sample ? ' (sample)' : '') + ' is', pad, y);
+    g.fillText(handle(W) + ' is', pad, y);
     var size = fitFont(g, W.persona.name, colW, X ? 104 : 176, DISP, '');
     y += size * 0.98; g.fillText(W.persona.name, pad, y);
     g.font = '500 ' + (X ? 26 : 42) + 'px ' + BODY;
@@ -496,7 +487,7 @@
 
     g.fillStyle = INK; g.font = '700 ' + (X ? 22 : 34) + 'px ' + BODY;
     var by = h - (X ? 62 : 150);
-    if (!hide && W.wallet && !W.sample) g.fillText(short(W.wallet), pad, by);
+    if (!hide && W.wallet) g.fillText(short(W.wallet), pad, by);
     var site = SITE.replace(/^https?:\/\//, ''); g.textAlign = 'right';
     if (/\./.test(site) && site.length < 40) g.fillText(site, w - pad, by);
     g.textAlign = 'left';
@@ -601,15 +592,13 @@
     } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code); }
   });
 
-  $$('[data-sample]').forEach(function (b) {
-    b.addEventListener('click', async function () {
-      var tk = showLoader('Opening a sample year');
-      var W = sampleWrap(), fake = [400, 1900, 5200, 9800, W.totals.tx];
-      for (var i = 0; i < (reduceMotion ? 0 : fake.length); i++) { if (tk.cancelled) return; onProgress({ count: i === fake.length - 1 ? W.totals.tx : fake[i], stage: 'Sample wallet, made-up numbers' }); await wait(260); }
-      if (tk.cancelled) return;
-      await hideLoader(true);
-      openStory(W);
-    });
+  // The pack opens the year for whatever is typed in; with nothing typed it points at the box.
+  $('#pack-btn').addEventListener('click', function () {
+    var input = $('#user'), v = input.value.trim();
+    if (v) { run(v); return; }
+    var field = input.closest('.field');
+    field.classList.remove('nudge'); void field.offsetWidth; field.classList.add('nudge');
+    input.focus();
   });
 
   // Brand, year and optional blocks from the config.
@@ -625,7 +614,6 @@
       var btn = this; setTimeout(function () { btn.textContent = 'Copy CA'; }, 1800);
     });
   }
-  var strip = $('#strip-text'); if (strip) strip.textContent = strip.textContent + strip.textContent;
   // Crimped top and bottom edge on the pack, like a foil wrapper.
   (function () {
     var n = 15, pts = [];
@@ -638,5 +626,5 @@
   var u = new URLSearchParams(location.search).get('u');
   if (u) { $('#user').value = u.slice(0, 120); run(u); }
 
-  window.PW = { sampleWrap: sampleWrap, openStory: openStory, openShare: openShare, showVersus: showVersus, drawCard: drawCard, go: go };
+  window.PW = { openStory: openStory, openShare: openShare, showVersus: showVersus, drawCard: drawCard, go: go };
 })();
