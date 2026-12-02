@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pump Wrapped 2026 (unofficial)</title>
+<meta name="description" content="Paste a pump.fun username and see your 2026: every trade, win, rug and fumble, wrapped into cards you can post. Read-only. Fan-made, not affiliated with pump.fun.">
+<meta property="og:title" content="Pump Wrapped 2026 (unofficial)">
+<meta property="og:description" content="Your year on pump.fun, wrapped into cards you can post.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#FF6FB1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gabarito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<script>
+/* ---- Everything you are likely to change lives here. ---- */
+window.PW_CONFIG = {
+  year: 2026,
+  brand: 'Pump Wrapped',
+  site: '',            // e.g. 'https://yourdomain.xyz' (used in share text; defaults to this page's address)
+  xUrl: '',            // your X profile link; leave empty to hide the link
+  coin: { ca: '', symbol: '' },   // paste your contract address to show the coin block
+  maxTx: 60000,        // stop reading a wallet after this many transactions
+  maxCoins: 600,       // coins to price per wallet, biggest positions first
+  api: ''              // leave empty when the API runs on the same domain
+};
+</script>
+
+<style>
+:root{
+  --pink:#FF6FB1; --pink-deep:#E9408C; --pink-pale:#FFD3E6;
+  --ink:#1B1464; --yellow:#FFE14A; --red:#DE2530; --mint:#19C29B; --paper:#FFF8FB;
+  --display:"Bagel Fat One","Archivo Black","Arial Black",system-ui,sans-serif;
+  --body:"Gabarito","DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --wrap:1120px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{margin:0;overflow-x:clip;font-family:var(--body);font-size:1.0625rem;line-height:1.5;color:var(--ink);background:var(--pink);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{font-family:var(--display);font-weight:400;line-height:.95;margin:0;letter-spacing:.005em}
+p{margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
+.on-dark :focus-visible{outline-color:var(--yellow)}
+.dots{background-image:radial-gradient(rgba(255,255,255,.26) 1.6px,transparent 1.8px);background-size:15px 15px}
+.inner{width:min(var(--wrap),100% - 2.5rem);margin-inline:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem 0}
+.brand{font-family:var(--display);font-size:1.45rem;text-decoration:none;display:inline-flex;align-items:center;gap:.6rem;line-height:1;white-space:nowrap}
+.tag{font-family:var(--body);font-weight:700;font-size:.72rem;background:var(--ink);color:var(--yellow);padding:.28rem .55rem;border-radius:999px;letter-spacing:.02em}
+.top nav{display:flex;gap:1.4rem;font-weight:600;font-size:.98rem;white-space:nowrap}
+.top nav a{text-decoration:none;border-bottom:2px solid transparent}
+.top nav a:hover{border-bottom-color:var(--ink)}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:2rem;align-items:center;padding:2.2rem 0 5rem}
+.hero h1{font-size:clamp(3.1rem,8vw,6.5rem);color:var(--ink)}
+.hero h1 span{display:block;white-space:nowrap}
+.lede{font-size:1.25rem;max-width:33ch;margin-top:1.4rem;font-weight:500}
+form{margin-top:1.9rem;max-width:34rem}
+label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
+.field{display:flex;align-items:center;background:var(--paper);border:3px solid var(--ink);border-radius:999px;padding:.35rem .35rem .35rem 1.1rem;gap:.3rem}
+.field:focus-within{box-shadow:0 0 0 4px var(--yellow)}
+.field .at{font-family:var(--display);font-size:1.3rem;opacity:.45}
+.field input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:1.1rem;font-weight:600;color:var(--ink);padding:.55rem .2rem;outline:none}
+.field input::placeholder{color:rgba(27,20,100,.42);font-weight:500}
+.btn{border:0;background:var(--ink);color:var(--yellow);font-weight:800;font-size:1.02rem;padding:.85rem 1.35rem;border-radius:999px;white-space:nowrap;text-decoration:none;display:inline-block;transition:transform .12s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(1px)}
+.btn.alt{background:var(--yellow);color:var(--ink)}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2.5px currentColor}
+.btn[disabled]{opacity:.55;cursor:default;transform:none}
+.hint{font-size:.92rem;margin-top:.7rem;font-weight:500;opacity:.86}
+.err{margin-top:.8rem;background:var(--ink);color:var(--paper);padding:.75rem 1rem;border-radius:14px;font-weight:600;font-size:.98rem}
+.textlink{background:none;border:0;padding:0;margin-top:1.3rem;font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+
+/* the pack */
+.pack-wrap{position:relative;height:clamp(340px,44vw,500px);display:grid;place-items:center}
+.pack-btn{all:unset;cursor:pointer;position:relative;width:min(300px,70%);aspect-ratio:5/7;display:block}
+.pack-btn:focus-visible{outline:3px solid var(--ink);outline-offset:14px;border-radius:10px}
+.card-peek{position:absolute;inset:0;border-radius:16px;background:var(--paper);border:3px solid var(--ink);transform:rotate(7deg) translate(20%,-17%);padding:.75rem 1rem;font-weight:700;font-size:.92rem;text-align:right;white-space:nowrap}
+.card-peek b{font-family:var(--display);font-weight:400;font-size:1.25rem;line-height:1;color:var(--pink-deep)}
+.card-peek.two{background:var(--mint);transform:rotate(-13deg) translate(-24%,-4%)}
+.pack{position:absolute;inset:0;background:var(--yellow);transform:rotate(-5deg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.pack .band{position:absolute;left:0;right:0;top:15%;background:var(--red);color:var(--paper);font-family:var(--display);font-size:.95rem;padding:.3rem 0;white-space:nowrap;overflow:hidden;letter-spacing:.06em}
+.pack .name{font-family:var(--display);font-size:clamp(2.2rem,5vw,3.3rem);line-height:.86;margin-top:1.4rem}
+.pack .yr{font-family:var(--display);font-size:clamp(3.4rem,8vw,5.2rem);line-height:1;color:var(--pink-deep)}
+.pack .small{font-weight:700;font-size:.9rem;margin-top:.4rem}
+.pack .open{position:absolute;bottom:11%;font-weight:800;font-size:.9rem;background:var(--ink);color:var(--yellow);padding:.4rem .8rem;border-radius:999px}
+
+/* bands */
+.band-sec{padding:4.5rem 0}
+.band-sec h2{font-size:clamp(2.1rem,4.8vw,3.4rem);margin-bottom:1.8rem}
+.b-ink{background:var(--ink);color:var(--paper)}
+.b-ink h2{color:var(--yellow)}
+.b-yellow{background:var(--yellow)}
+.b-paper{background:var(--paper)}
+.strip{background:var(--red);color:var(--paper);font-family:var(--display);font-size:1.25rem;white-space:nowrap;overflow:hidden;padding:.5rem 0;letter-spacing:.08em;user-select:none}
+
+.inside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6rem 3rem;list-style:none;padding:0;margin:0}
+.inside h3{font-size:1.5rem;color:var(--pink);margin-bottom:.3rem}
+.inside p{max-width:44ch;opacity:.92}
+
+.types{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.9rem;list-style:none;padding:0;margin:0}
+.type{aspect-ratio:5/7;border-radius:14px;border:3px solid var(--ink);padding:.9rem;display:flex;flex-direction:column;background:var(--paper)}
+.type svg{width:44px;height:44px;margin-bottom:auto}
+.type h3{font-size:1.28rem;line-height:1;margin-bottom:.35rem}
+.type p{font-size:.84rem;line-height:1.3;font-weight:500}
+.type:nth-child(1){background:var(--yellow);transform:rotate(-2deg)}
+.type:nth-child(2){background:var(--paper);transform:rotate(1.5deg)}
+.type:nth-child(3){background:var(--mint)}
+.type:nth-child(4){background:var(--ink);color:var(--paper);transform:rotate(-1.5deg)}
+.type:nth-child(5){background:var(--pink-pale);transform:rotate(2deg)}
+.type:nth-child(6){background:var(--red);color:var(--paper);transform:rotate(-1deg)}
+.sec-note{margin-top:1.6rem;font-weight:600;max-width:56ch}
+
+.battle{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:.8rem;align-items:center;max-width:56rem;margin:0}
+.battle .field{padding:.25rem .25rem .25rem 1rem}
+.battle .vs{font-family:var(--display);font-size:1.6rem}
+.coin-block{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center}
+.ca{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95rem;background:var(--paper);color:var(--ink);border-radius:12px;padding:.8rem 1rem;word-break:break-all;flex:1 1 20rem}
+
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.8rem 3rem;margin:0}
+.rules dt{font-family:var(--display);font-size:1.35rem;margin-bottom:.3rem}
+.rules dd{margin:0;max-width:52ch}
+footer{background:var(--ink);color:var(--paper);padding:2.2rem 0 2.6rem;font-size:.95rem}
+footer p{max-width:70ch;opacity:.9}
+footer p + p{margin-top:.5rem}
+
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center}
+#loader{background-color:var(--pink);text-align:center;padding:1.5rem}
+.bubble{--p:0;width:calc(96px + var(--p) * min(46vw,300px));aspect-ratio:1;border-radius:50%;margin:0 auto 2rem;
+  background:radial-gradient(circle at 32% 28%,#fff 0 9%,rgba(255,255,255,.55) 10% 16%,transparent 17%),radial-gradient(circle at 60% 65%,#ffb3d6,#ff8cc2 60%,#f65ea5);
+  border:4px solid var(--ink);transition:width .6s cubic-bezier(.3,1.4,.5,1)}
+.bubble.pop{animation:pop .32s ease-out forwards}
+@keyframes pop{to{transform:scale(1.5);opacity:0}}
+@keyframes breathe{50%{transform:scale(1.035)}}
+#loader h2{font-size:clamp(2rem,6vw,3.2rem)}
+#loader .count{font-family:var(--display);font-size:1.5rem;margin-top:.8rem}
+#loader .stage{font-weight:600;margin-top:.3rem;min-height:1.6em}
+#loader .btn{margin-top:1.6rem}
+
+#story{background:var(--ink)}
+.frame{position:relative;width:min(100vw,calc(100dvh * 9 / 16),460px);height:min(100dvh,818px);overflow:hidden;border-radius:22px;container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.bars{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:4px;z-index:3}
+.bars i{flex:1;height:4px;border-radius:2px;background:rgba(27,20,100,.22);overflow:hidden}
+.bars i b{display:block;height:100%;width:0;background:currentColor}
+.x-btn{position:absolute;top:24px;right:10px;z-index:4;width:44px;height:44px;border:0;background:none;font-size:1.7rem;line-height:1;border-radius:50%}
+.nav-btn{position:absolute;top:50%;width:52px;height:52px;margin-top:-26px;border-radius:50%;border:0;background:var(--paper);color:var(--ink);font-size:1.4rem;font-weight:800}
+.nav-btn.prev{left:calc(50% - min(50vw,230px) - 76px)}
+.nav-btn.next{right:calc(50% - min(50vw,230px) - 76px)}
+.slide{position:absolute;inset:0;padding:74px 28px 26px;display:flex;flex-direction:column;color:var(--ink)}
+.slide.dark{color:var(--paper)}
+.slide > *{position:relative;z-index:1}
+.slide > .s-deco{position:absolute;z-index:0;right:-25%;bottom:-11%;width:74cqw;aspect-ratio:1;pointer-events:none}
+.s-deco.bub{border-radius:50%;border:4px solid currentColor;background:radial-gradient(ellipse 9% 5% at 27% 20%,rgba(255,255,255,.95) 0 98%,transparent 100%),radial-gradient(circle at 17% 31%,rgba(255,255,255,.9) 0 1.6%,transparent 1.9%),rgba(255,255,255,.2)}
+.s-deco.burst{opacity:.38}
+.x-btn:focus-visible{outline-color:currentColor}
+.s-kicker{font-size:1.4rem;font-weight:700;line-height:1.25;max-width:20ch}
+.s-big{font-family:var(--display);font-size:5.4rem;line-height:.95;white-space:nowrap;margin:.5rem 0 .7rem}
+.s-sub{font-size:1.16rem;font-weight:500;line-height:1.4}
+.s-sub b{font-weight:800}
+.s-art{margin-top:1.6rem}
+.s-push{margin-top:auto}
+.s-foot{margin-top:auto;padding-top:1rem;font-weight:700;font-size:.85rem;display:flex;justify-content:space-between;align-items:center;opacity:.8}
+.s-links{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.1rem;position:relative;z-index:2}
+.s-links .btn{font-size:.92rem;padding:.65rem 1rem}
+.bg-pink{background-color:var(--pink)} .bg-yellow{background-color:var(--yellow)} .bg-ink{background-color:var(--ink)}
+.bg-mint{background-color:var(--mint)} .bg-red{background-color:var(--red)} .bg-paper{background-color:var(--paper)}
+.avatar{width:92px;height:92px;border-radius:50%;border:4px solid var(--ink);background:var(--pink);display:grid;place-items:center;font-family:var(--display);font-size:2.6rem;overflow:hidden;margin-bottom:1.2rem;color:var(--paper)}
+.avatar img{width:100%;height:100%;object-fit:cover;grid-area:1/1}
+.coin{display:inline-flex;align-items:center;gap:.5rem;font-weight:800;text-decoration:none;background:rgba(255,255,255,.55);color:var(--ink);border-radius:999px;padding:.3rem .8rem .3rem .3rem;max-width:100%;position:relative;z-index:2;margin-top:.5rem}
+.dark .coin{background:rgba(255,255,255,.16);color:var(--paper)}
+.coin small{font-weight:600;opacity:.7}
+.coin-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coin-pic{width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--yellow);display:grid;place-items:center;font-family:var(--display);font-size:1rem;flex:none;overflow:hidden}
+.coin-pic::before{content:attr(data-l);grid-area:1/1}
+.coin-pic img{width:100%;height:100%;object-fit:cover;grid-area:1/1}
+.cal{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:1.5px;aspect-ratio:53/7.6}
+.cal i{border-radius:1.5px;background:#f9c9df}
+.cal i.l1{background:#ff9ccb}.cal i.l2{background:var(--pink-deep)}.cal i.l3{background:var(--ink)}.cal i.off{background:transparent}
+.facts{list-style:none;padding:0;margin:1.2rem 0 0;display:grid;gap:.55rem}
+.facts li{display:flex;justify-content:space-between;gap:1rem;font-weight:600;border-bottom:2px solid rgba(27,20,100,.14);padding-bottom:.5rem}
+.dark .facts li{border-color:rgba(255,255,255,.2)}
+.facts b{font-weight:800;text-align:right}
+.months{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;height:190px;position:relative}
+.hours{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;height:110px;align-items:end}
+.hours i{background:var(--pink-deep);border-radius:3px 3px 0 0;min-height:3px}
+.hours i.top{background:var(--ink)}
+.hour-labels{display:flex;justify-content:space-between;font-size:.78rem;font-weight:700;margin-top:.35rem}
+.months .m{display:grid;grid-template-rows:1fr 1fr;position:relative}
+.months .m i{align-self:end;background:var(--ink);border-radius:4px 4px 0 0;min-height:2px}
+.months .m i.neg{align-self:start;border-radius:0 0 4px 4px;grid-row:2;background:var(--paper)}
+.months.pos .m i.neg{background:var(--red)}
+.month-labels{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;text-align:center;font-size:.78rem;font-weight:700;margin-top:.4rem}
+.pips{display:grid;grid-template-columns:repeat(10,1fr);gap:7px}
+.pips i{aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.2)}
+.pips i.w{background:var(--mint)}
+.pops{display:flex;flex-wrap:wrap;gap:6px}
+.pops svg{width:30px;height:30px}
+.pcard{background:var(--paper);color:var(--ink);border:4px solid var(--ink);border-radius:20px;padding:1.6rem 1.3rem 1.7rem;transform:rotate(-3deg);margin:2.2rem 0 0;aspect-ratio:5/6;display:flex;flex-direction:column;justify-content:flex-end}
+.pcard svg{width:128px;height:128px;margin-bottom:auto}
+.pcard h3{font-size:3.3rem;line-height:.9;margin:.8rem 0 .7rem}
+.pcard p{font-weight:600;font-size:1.08rem}
+.share-thumb{width:100%;border-radius:12px;border:3px solid var(--ink);display:block;margin-top:.9rem}
+
+/* panels (share + battle) */
+.scrim{background:rgba(27,20,100,.82);overflow:auto;padding:1rem;z-index:60}
+.panel{background:var(--paper);border-radius:22px;padding:1.4rem;width:min(100%,640px);position:relative}
+.panel h2{font-size:2rem;margin-bottom:1rem;padding-right:2.5rem}
+.panel .x-btn{top:10px;right:10px}
+.tabs{display:inline-flex;background:var(--pink-pale);border-radius:999px;padding:4px;margin-bottom:1rem}
+.tabs button{border:0;background:none;font-weight:700;padding:.45rem 1rem;border-radius:999px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--yellow)}
+.preview{background:var(--pink-pale);border-radius:14px;padding:.8rem;display:grid;place-items:center}
+.preview canvas{max-width:100%;max-height:52dvh;border-radius:8px;display:block}
+.check{display:flex;align-items:center;gap:.6rem;font-weight:600;margin:1rem 0}
+.check input{width:1.2rem;height:1.2rem;accent-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:.6rem}
+.note{font-size:.92rem;margin-top:.9rem;opacity:.85;min-height:1.4em}
+.vs-table{width:100%;border-collapse:collapse;font-weight:600}
+.vs-table th{font-family:var(--display);font-weight:400;font-size:1.2rem;text-align:right;padding:.4rem .5rem;max-width:11ch;overflow:hidden;text-overflow:ellipsis}
+.vs-table th:first-child{text-align:left}
+.vs-table td{padding:.6rem .5rem;border-top:2px solid var(--pink-pale);text-align:right;font-variant-numeric:tabular-nums}
+.vs-table td:first-child{text-align:left;font-weight:500}
+.vs-table td.win{background:var(--yellow);font-weight:800}
+.verdict{font-family:var(--display);font-size:1.6rem;line-height:1.05;margin:1.1rem 0}
+
+/* ---- motion ---- */
+@keyframes fade{from{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}}
+@keyframes punch{0%{opacity:0;transform:scale(.5) rotate(-6deg)}55%{opacity:1;transform:scale(1.08) rotate(1.5deg)}}
+@keyframes growUp{from{transform:scaleY(0)}}
+@keyframes dot{from{opacity:0;transform:scale(0) rotate(-90deg)}}
+@keyframes floatUp{from{opacity:0;transform:translateY(75%) scale(.35)}}
+@keyframes bob{50%{transform:translateY(-12px) rotate(1.5deg)}}
+@keyframes popAway{to{opacity:0;transform:scale(1.45)}}
+@keyframes burstIn{0%{opacity:0;transform:scale(.2) rotate(-50deg)}60%{opacity:.65;transform:scale(1.22) rotate(8deg)}}
+@keyframes dealIn{from{transform:translateX(104%) rotate(9deg)}}
+@keyframes dealInBack{from{transform:translateX(-104%) rotate(-9deg)}}
+@keyframes dealOut{to{opacity:0;transform:translateX(-24%) scale(.9) rotate(-5deg)}}
+@keyframes dealOutBack{to{opacity:0;transform:translateX(24%) scale(.9) rotate(5deg)}}
+@keyframes firstIn{from{opacity:0;transform:scale(.82) rotate(-4deg)}}
+@keyframes flipIn{0%{opacity:0;transform:perspective(900px) rotateY(-115deg) rotate(-3deg) scale(.7)}60%{opacity:1;transform:perspective(900px) rotateY(14deg) rotate(-3deg) scale(1.05)}100%{transform:perspective(900px) rotateY(0) rotate(-3deg)}}
+@keyframes marquee{to{transform:translateX(-50%)}}
+@keyframes wiggle{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(-2.5deg) translateY(-8px)}}
+
+.slide.in{animation:dealIn .55s cubic-bezier(.2,.85,.25,1) both}
+.slide.in-back{animation:dealInBack .55s cubic-bezier(.2,.85,.25,1) both}
+.slide.first{animation:firstIn .5s cubic-bezier(.2,1.2,.3,1) both}
+.slide.out{animation:dealOut .5s ease-in both}
+.slide.out-back{animation:dealOutBack .5s ease-in both}
+.play .avatar{animation:punch .6s .2s both}
+.play .s-kicker{animation:rise .5s .22s both}
+.play .coin{animation:rise .45s .34s both}
+.play .s-big{animation:punch .65s .42s cubic-bezier(.2,1.2,.3,1) both}
+.play .s-sub{animation:rise .5s .72s both}
+.play .s-links{animation:rise .5s .95s both}
+.play .facts li{animation:rise .45s both;animation-delay:calc(.9s + var(--i,0) * .13s)}
+.facts li:nth-child(2){--i:1}.facts li:nth-child(3){--i:2}.facts li:nth-child(4){--i:3}.facts li:nth-child(5){--i:4}.facts li:nth-child(6){--i:5}
+.play .cal i{animation:dot .3s both}
+.play .months .m i{transform-origin:bottom;animation:growUp .6s cubic-bezier(.2,1.3,.4,1) both}
+.play .months .m i.neg{transform-origin:top}
+.play .hours i{transform-origin:bottom;animation:growUp .5s cubic-bezier(.2,1.3,.4,1) both}
+.play .pips i{animation:dot .3s both}
+.play .pops svg{animation:dot .35s both}
+.play .s-deco.bub{animation:floatUp .9s .25s cubic-bezier(.2,1.15,.3,1) both,bob 4.5s 1.2s ease-in-out infinite}
+.play .s-deco.bub.popme{animation:floatUp .8s .25s cubic-bezier(.2,1.15,.3,1) both,popAway .22s 1.55s ease-in forwards}
+.play .s-deco.burst{animation:burstIn .5s 1.68s both}
+.play .pcard{animation:flipIn .9s .5s cubic-bezier(.2,.9,.3,1) both}
+.play .share-thumb{animation:punch .6s .35s both}
+.slide:not(.play) .popme{display:none}
+.frame.paused *{animation-play-state:paused!important}
+.strip span{display:inline-block;animation:marquee 45s linear infinite}
+.pause-btn{right:54px}
+.pause-btn::before{content:"";display:block;margin:auto;width:5px;height:15px;border-left:5px solid currentColor;border-right:5px solid currentColor}
+.pause-btn[aria-pressed=true]::before{width:0;height:0;border:0;border-left:14px solid currentColor;border-top:9px solid transparent;border-bottom:9px solid transparent}
+@media (prefers-reduced-motion:no-preference){
+  .hero h1{animation:rise .7s .05s both}
+  .hero .lede{animation:rise .6s .2s both}
+  .hero form{animation:rise .6s .32s both}
+  .hero .textlink{animation:rise .6s .44s both}
+  .pack-wrap{animation:punch .85s .25s both}
+  .pack{animation:wiggle 5.5s 1.2s ease-in-out infinite}
+  .pack-btn:hover .pack{animation-play-state:paused}
+}
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;padding-bottom:3.5rem}
+  .pack-wrap{order:-1;height:330px}
+  .pack-btn{width:210px}
+  .card-peek{transform:rotate(7deg) translate(9%,-17%)}
+  .types{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .battle{grid-template-columns:1fr}
+  .battle .vs{text-align:center}
+  .nav-btn{display:none}
+}
+@media (max-width:640px){
+  .inside,.rules{grid-template-columns:1fr}
+  .types{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .field{flex-wrap:wrap;border-radius:26px;padding:.4rem}
+  .field .at{padding-left:.6rem}
+  .field input{flex:1 1 60%}
+  .field .btn{flex:1 1 100%;text-align:center}
+  .top nav a.hide-s{display:none}
+  .brand{font-size:1.2rem;gap:.4rem}
+  .top nav{font-size:.9rem}
+  .frame{border-radius:0;width:100vw;height:100dvh}
+}
+@media (prefers-reduced-motion:no-preference){ .bubble.live{animation:breathe 1.6s ease-in-out infinite} }
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important;scroll-behavior:auto!important} }
+</style>
+</head>
+<body class="dots">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="i-sniper" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><circle cx="24" cy="24" r="13"/><path d="M24 4v10M24 34v10M4 24h10M34 24h10"/><circle cx="24" cy="24" r="1.6" fill="currentColor"/></g>
+    <g id="i-paper" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><path d="M6 21 43 6 31 43l-9-15z"/><path d="M22 28 43 6"/></g>
+    <g id="i-bagholder" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><path d="M11 18h26l3 20a4 4 0 0 1-4 5H12a4 4 0 0 1-4-5z"/><path d="M17 18v-4a7 7 0 0 1 14 0v4"/></g>
+    <g id="i-dev" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><path d="M18 6h12M21 6v13L9 38a3 3 0 0 0 3 5h24a3 3 0 0 0 3-5L27 19V6"/><path d="M15 31h18"/></g>
+    <g id="i-grinder" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 19Q24 1 42 19"/><path d="M24 10v34"/></g>
+    <g id="i-tourist" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><rect x="7" y="16" width="34" height="25" rx="5"/><path d="M18 16v-6h12v6M16 16v25M32 16v25"/></g>
+    <g id="i-pop" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 3v6M15 21v6M3 15h6M21 15h6M6.5 6.5l4 4M19.5 19.5l4 4M23.5 6.5l-4 4M10.5 19.5l-4 4"/></g>
+  </defs>
+</svg>
+
+<div class="inner">
+  <header class="top">
+    <a class="brand" href="./"><span data-brand>Pump Wrapped</span> <span class="tag">unofficial</span></a>
+    <nav>
+      <a href="#battle" class="hide-s">Battle a friend</a>
+      <a href="#rules">How we count</a>
+      <a href="#" id="x-link" target="_blank" rel="noopener" hidden>X</a>
+    </nav>
+  </header>
+
+  <main class="hero">
+    <div>
+      <h1>Rip open <span>your <b data-year style="font-weight:400">2026</b>.</span></h1>
+      <p class="lede">Paste a pump.fun username. Get every trade, win, rug and fumble from your year, wrapped into cards you can post.</p>
+      <form id="wrap-form" novalidate>
+        <label for="user">pump.fun username or wallet address</label>
+        <div class="field">
+          <span class="at" aria-hidden="true">@</span>
+          <input id="user" name="user" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username" maxlength="120">
+          <button class="btn" type="submit">Unwrap my year</button>
+        </div>
+        <p class="hint">Read-only. No wallet connect, nothing to sign, and never paste a seed phrase here or anywhere. Takes about a minute.</p>
+        <p class="err" id="form-err" role="alert" hidden></p>
+      </form>
+      <button class="textlink" type="button" data-sample>See a sample year first</button>
+    </div>
+
+    <div class="pack-wrap">
+      <button class="pack-btn" type="button" data-sample aria-label="Open a sample year">
+        <span class="card-peek two"></span>
+        <span class="card-peek">This year you made <b>???</b> trades</span>
+        <span class="pack" id="pack">
+          <span class="band" aria-hidden="true">BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT</span>
+          <span class="name" data-brand-stack>Pump<br>Wrapped</span>
+          <span class="yr" data-year>2026</span>
+          <span class="small">15 cards inside</span>
+          <span class="open">Tear here for a sample</span>
+        </span>
+      </button>
+    </div>
+  </main>
+</div>
+
+<section class="band-sec b-ink on-dark" id="inside">
+  <div class="inner">
+    <h2>What's in the pack</h2>
+    <ul class="inside">
+      <li><h3>Your wallet, read for you</h3><p>We turn your username into its wallet, link it on Solscan, and read every transaction it made this year.</p></li>
+      <li><h3>Profit and loss</h3><p>Realized SOL, month by month, with your best and worst day called out.</p></li>
+      <li><h3>Win rate</h3><p>How many of the coins you fully sold actually made money.</p></li>
+      <li><h3>Best and worst trade</h3><p>The coin that paid for the year and the one you would rather forget.</p></li>
+      <li><h3>Rugs eaten</h3><p>Every coin that took 80% or more off you and is now worth nothing.</p></li>
+      <li><h3>Biggest fumble</h3><p>What the bag you sold early was worth at the top that came after.</p></li>
+      <li><h3>Your pump.fun dev record</h3><p>Coins you launched, how many graduated, and the creator fees you earned.</p></li>
+      <li><h3>Your trader type</h3><p>One of six cards, picked by how you actually traded. Not by how you think you trade.</p></li>
+    </ul>
+  </div>
+</section>
+<div class="strip" aria-hidden="true"><span id="strip-text">BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT BUY SELL APE RUG REPEAT </span></div>
+
+<section class="band-sec" id="types">
+  <div class="inner">
+    <h2>Six kinds of trader</h2>
+    <ul class="types">
+      <li class="type"><svg viewBox="0 0 48 48"><use href="#i-sniper"/></svg><h3>The Sniper</h3><p>In early, out fast, right more often than not.</p></li>
+      <li class="type"><svg viewBox="0 0 48 48"><use href="#i-paper"/></svg><h3>Paper Hands</h3><p>Sold the bottom, watched the top.</p></li>
+      <li class="type"><svg viewBox="0 0 48 48"><use href="#i-bagholder"/></svg><h3>The Bagholder</h3><p>Never sells. Not even when it's over.</p></li>
+      <li class="type"><svg viewBox="0 0 48 48"><use href="#i-dev"/></svg><h3>Serial Dev</h3><p>Launches coins faster than they can die.</p></li>
+      <li class="type"><svg viewBox="0 0 48 48"><use href="#i-grinder"/></svg><h3>The Grinder</h3><p>Thousands of trades. Zero days off.</p></li>
+      <li class="type"><svg viewBox="0 0 48 48"><use href="#i-tourist"/></svg><h3>The Tourist</h3><p>Bought a few, went back outside.</p></li>
+    </ul>
+    <p class="sec-note">Your wallet decides which one you get. There is no retake.</p>
+  </div>
+</section>
+
+<section class="band-sec b-yellow" id="battle">
+  <div class="inner">
+    <h2>Battle a friend</h2>
+    <form class="battle" id="battle-form" novalidate>
+      <div class="field"><span class="at" aria-hidden="true">@</span><label class="sr" for="b1">Your username or wallet</label><input id="b1" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="you" maxlength="120"></div>
+      <span class="vs" aria-hidden="true">vs</span>
+      <div class="field"><span class="at" aria-hidden="true">@</span><label class="sr" for="b2">Their username or wallet</label><input id="b2" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="them" maxlength="120"></div>
+      <button class="btn" type="submit">Fight</button>
+    </form>
+    <p class="err" id="battle-err" role="alert" hidden></p>
+    <p class="sec-note">We wrap both years and put them side by side: who made money, who ate more rugs, who fumbled harder.</p>
+  </div>
+</section>
+
+<section class="band-sec b-ink on-dark" id="coin" hidden>
+  <div class="inner">
+    <h2 id="coin-title">The coin</h2>
+    <div class="coin-block">
+      <code class="ca" id="ca"></code>
+      <button class="btn alt" type="button" id="copy-ca">Copy CA</button>
+      <a class="btn ghost" id="buy-link" target="_blank" rel="noopener">Buy on pump.fun</a>
+    </div>
+  </div>
+</section>
+
+<section class="band-sec b-paper" id="rules">
+  <div class="inner">
+    <h2>How we count</h2>
+    <dl class="rules">
+      <div><dt>Which trades count</dt><dd>Every SOL-for-coin swap your wallet made between 1 January and 31 December <span data-year>2026</span> (UTC), on pump.fun or any other Solana venue.</dd></div>
+      <div><dt>What a trade is</dt><dd>A buy is SOL leaving your wallet for exactly one coin. A sell is the reverse. Swaps that touch several coins at once are left out.</dd></div>
+      <div><dt>How profit is measured</dt><dd>Realized only: what you got back minus what you paid, fees and tips included. Coins you still hold don't count either way, unless the coin is dead, in which case the rest is a loss.</dd></div>
+      <div><dt>Win rate</dt><dd>The share of coins you fully sold, or held to zero, that ended in profit.</dd></div>
+      <div><dt>Rugs eaten</dt><dd>Coins where you lost 80% or more and the coin is now worth under $15K.</dd></div>
+      <div><dt>Fumbled</dt><dd>For each sell on a pump.fun coin: the highest market cap that came later, times the share of supply you sold, minus what you got for it.</dd></div>
+      <div><dt>Airdrops and transfers</dt><dd>Coins sent to you for free have no cost, so selling them isn't counted as profit. Coins you move to another wallet leave the maths without a win or a loss.</dd></div>
+      <div><dt>Coins you launched</dt><dd>Your dev buys and sells count like any other trade. Launches, graduations and creator fees get their own card; creator fees are your lifetime total as pump.fun reports it.</dd></div>
+      <div><dt>Stablecoins</dt><dd>Only SOL trades count. Swaps paid in USDC, USDT or USD1 are skipped.</dd></div>
+      <div><dt>Very active wallets</dt><dd>We read your most recent 60,000 transactions of the year and price your 600 biggest positions. If you hit either limit, your wrap says so.</dd></div>
+      <div><dt>Dollar amounts</dt><dd>Converted at today's SOL price, so treat them as a rough guide. SOL figures are exact.</dd></div>
+      <div><dt>Privacy</dt><dd>We only read public data: your pump.fun profile, the Solana chain and DexScreener prices. We keep no database of wallets. Your finished wrap is saved in your own browser, and pages of chain data are cached briefly to keep things fast.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<footer class="on-dark">
+  <div class="inner">
+    <p><b data-brand>Pump Wrapped</b> is a fan-made tool. It is not affiliated with, endorsed by, or connected to pump.fun, Solana or Solscan.</p>
+    <p>Not financial advice. Memecoin trading can lose all of your money. This site just shows you the receipt.</p>
+  </div>
+</footer>
+
+<!-- loading -->
+<div class="overlay dots" id="loader" hidden role="status" aria-live="polite">
+  <div>
+    <div class="bubble live" id="bubble"></div>
+    <h2 id="load-title">Blowing up your year</h2>
+    <p class="count" id="load-count"></p>
+    <p class="stage" id="load-stage"></p>
+    <button class="btn ghost" type="button" id="load-cancel">Cancel</button>
+  </div>
+</div>
+
+<!-- story -->
+<div class="overlay" id="story" hidden role="dialog" aria-modal="true" aria-label="Your year, card by card">
+  <button class="nav-btn prev" type="button" data-nav="-1" aria-label="Previous card">&#8249;</button>
+  <div class="frame" id="frame">
+    <div class="bars" id="bars"></div>
+    <button class="x-btn pause-btn" type="button" id="story-pause" aria-label="Pause" aria-pressed="false"></button>
+    <button class="x-btn" type="button" id="story-close" aria-label="Close">&times;</button>
+    <div id="slide-host"></div>
+  </div>
+  <button class="nav-btn next" type="button" data-nav="1" aria-label="Next card">&#8250;</button>
+</div>
+
+<!-- share -->
+<div class="overlay scrim" id="share" hidden role="dialog" aria-modal="true" aria-labelledby="share-h">
+  <div class="panel">
+    <button class="x-btn" type="button" data-close aria-label="Close">&times;</button>
+    <h2 id="share-h">Share this card</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-fmt="x">X post</button>
+      <button type="button" role="tab" aria-selected="false" data-fmt="story">Story</button>
+    </div>
+    <div class="preview"><canvas id="share-canvas" width="1200" height="675" aria-label="Your share card"></canvas></div>
+    <label class="check"><input type="checkbox" id="hide-wallet" checked> Hide my wallet address</label>
+    <div class="row">
+      <button class="btn" type="button" id="save-img">Save image</button>
+      <button class="btn ghost" type="button" id="copy-img">Copy image</button>
+      <a class="btn alt" id="post-x" target="_blank" rel="noopener">Post on X</a>
+    </div>
+    <p class="note" id="share-note">Copy the image, open the post, then paste it in with Ctrl+V.</p>
+  </div>
+</div>
+
+<!-- battle result -->
+<div class="overlay scrim" id="versus" hidden role="dialog" aria-modal="true" aria-labelledby="vs-h">
+  <div class="panel">
+    <button class="x-btn" type="button" data-close aria-label="Close">&times;</button>
+    <h2 id="vs-h">The fight</h2>
+    <div id="vs-body"></div>
+  </div>
+</div>
+
+<script src="engine.js"></script>
+<script src="sample.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

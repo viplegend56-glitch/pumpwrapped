@@ -1,0 +1,42 @@
+'use strict';
+// Runs the whole site with plain Node (no install): `HELIUS_API_KEY=... node server.js`
+// On Vercel this file is not used: /public is served as-is and /api/*.js become functions.
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC = path.join(__dirname, 'public');
+const ROUTES = { '/api/profile': require('./api/profile'), '/api/txs': require('./api/txs'), '/api/tokens': require('./api/tokens') };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.on('data', (c) => { data += c; if (data.length > 1e5) req.destroy(); });
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : null); } catch (_) { resolve(null); } });
+    req.on('error', () => resolve(null));
+  });
+}
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const route = ROUTES[url.pathname];
+  if (route) {
+    req.query = Object.fromEntries(url.searchParams);
+    if (req.method === 'POST') req.body = await readBody(req);
+    try { await route(req, res); }
+    catch (err) { console.error(err); if (!res.headersSent) { res.statusCode = 500; res.end('{"error":"server"}'); } }
+    return;
+  }
+  const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+  const file = path.join(PUBLIC, rel);
+  if (!file.startsWith(PUBLIC + path.sep)) { res.statusCode = 403; return res.end(); }
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.statusCode = 404; return res.end('Not found'); }
+    res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
+    res.end(buf);
+  });
+}).listen(PORT, () => console.log(`Pump Wrapped on http://localhost:${PORT}`));
