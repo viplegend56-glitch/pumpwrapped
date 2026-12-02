@@ -1,84 +1,98 @@
 # Pump Wrapped (unofficial)
 
-Paste a pump.fun username (or a wallet address) and get that wallet's year: trades, realized
-profit and loss, win rate, best and worst trade, rugs eaten, biggest fumble, coins launched,
-creator fees, a trader type, and a share card. Read-only: no wallet connect, nothing to sign.
+Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. Read-only: no wallet connect, nothing to sign.
 
-Fan-made. Not affiliated with pump.fun. The site says so in the header, footer and on every card.
+Fan-made. Not affiliated with pump.fun. The site says so in the header, the footer and on every card.
+
+The pages are plain files that GitHub Pages serves at your domain. The `api` folder runs on Vercel and reads wallets for the pages. Both come from this one repository.
+
+## What's in here
+
+Keep every file where it is.
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The whole site. Its settings are the `PW_CONFIG` block near the top |
+| `app.js` | Runs the page: the lookup, the story cards, sharing and battles |
+| `engine.js` | The maths that turns a wallet's trades into the wrap |
+| `sample.js` | The made-up wallet behind **See a sample year first** |
+| `api/profile.js`, `api/txs.js`, `api/tokens.js` | The server on Vercel: the pump.fun profile, the year's transactions, and prices |
+| `lib/` | Shared server code for the `api` folder |
+| `vercel.json`, `package.json`, `.vercelignore` | Vercel's settings. There's nothing to install |
+| `.nojekyll` | Tells GitHub Pages to serve the files exactly as they are, instead of turning this README into the home page |
+| `CNAME` | Your domain. GitHub makes this file when you save the domain under **Settings**, **Pages**. Keep it |
+| `server.js`, `test/` | For running it on your own computer, and the tests. Not used online |
 
 ## Put it online
 
-**Vercel (no install needed)**
+GitHub Pages serves the pages. Vercel runs the `api` folder. Menu names on these sites change now and then, so a label may differ slightly.
 
-1. Push this folder to a GitHub repo and import it in Vercel. No framework, no build step.
-2. Add one environment variable: `HELIUS_API_KEY` (from dashboard.helius.dev).
-3. Deploy. `public/` is the site, each file in `api/` becomes a function.
+1. **Upload the files.** In the repository, open **Add file**, **Upload files**, and drag in every file plus the `api`, `lib` and `test` folders (drag the folders themselves, so GitHub keeps them as folders). Commit. If the repository still has a `public` folder from the first version, delete it: open it, then the **…** menu, **Delete directory**. Don't delete `CNAME`.
+2. **GitHub Pages.** **Settings**, **Pages**, **Deploy from a branch**, `main`, `/ (root)`. If your domain was showing this README, this is already set.
+3. **Vercel.** On <https://vercel.com>: **Add New**, **Project**, and import the same repository. Leave the framework as **Other** and every build setting empty. **Deploy**.
+4. **The Helius key.** In the Vercel project: **Settings**, **Environment Variables**, add `HELIUS_API_KEY` with your key from <https://dashboard.helius.dev>. Then **Deployments**, the newest one, the **…** menu, **Redeploy**.
+5. **Check the server.** Open your Vercel link with `/api/profile?user=` and any pump.fun username after it, for example `https://pumpwrapped.vercel.app/api/profile?user=alon` (use your own link). You should see a short block of text that includes that user's `wallet`. The Vercel link on its own also shows the whole site with lookups working.
+6. **Connect the pages to the server.** On GitHub, open `index.html`, click the pencil, and put your Vercel link between the quotes on the `api:` line near the top, like `api: 'https://pumpwrapped.vercel.app'` (your own link). Commit. About a minute later, lookups work on your domain.
 
-**Any server with Node 18+**
+Keep the Helius key in Vercel only. Never put it in a file, in the page, or in a chat.
 
-```
-HELIUS_API_KEY=your_key node server.js      # http://localhost:3000
-```
+### Your domain
 
-## Make it yours
+If your domain already shows this README or the site, this part is done.
 
-Everything you are likely to change is in the `PW_CONFIG` block at the top of `public/index.html`:
+1. **Settings**, **Pages**: type the domain under **Custom domain**, then **Save**.
+2. At Porkbun, open **Domain Management**, then the domain's **DNS** records. Delete any record that points to `pixie.porkbun.com` (Porkbun's parking page). Then add:
+
+   | Type | Host | Answer |
+   | --- | --- | --- |
+   | `A` | leave empty | `185.199.108.153` |
+   | `A` | leave empty | `185.199.109.153` |
+   | `A` | leave empty | `185.199.110.153` |
+   | `A` | leave empty | `185.199.111.153` |
+   | `CNAME` | `www` | `viplegend56-glitch.github.io` |
+
+3. Back on the **Pages** settings, click **Check again** until the DNS check passes, then tick **Enforce HTTPS**. A brand-new domain can take up to an hour.
+
+### Optional: only your site may use the server
+
+Out of the box, any website can call your Vercel server, which spends your Helius credits. To limit it to your site, add `ALLOWED_ORIGINS` in Vercel with your addresses separated by commas, for example `https://yourdomain.xyz,https://www.yourdomain.xyz`, then redeploy. Scripts outside a browser can still call it; this stops other websites from using it.
+
+To update the site later, upload the changed files the same way. GitHub Pages and Vercel put each commit live in about a minute.
+
+## Settings in index.html
 
 | Setting | What it does |
 | --- | --- |
-| `brand`, `year` | Name and year shown everywhere, including the share card |
-| `site` | Your domain, used in the share text |
-| `xUrl` | Shows an X link in the header when set |
-| `coin.ca`, `coin.symbol` | Paste a contract address to show the coin block with Copy CA and Buy on pump.fun |
+| `api` | Your Vercel link. Needed on GitHub Pages; leave it empty when the page itself is on Vercel |
+| `brand`, `year` | The name and year shown everywhere, including the share card |
+| `site` | Your address for the share text. Empty uses the address the page is on |
+| `xUrl` | Shows an X link in the top bar when set |
+| `coin.ca`, `coin.symbol` | Paste a contract address to show the coin block with **Copy CA** and **Buy on pump.fun** |
 | `maxTx`, `maxCoins` | How much of a very active wallet to read and price |
 
 Share links work as `https://yourdomain/?u=username`.
 
-## How it works
+## Where the data comes from
 
-```
-browser ── /api/profile?user=name ──> pump.fun   username -> wallet, profile, launches, creator fees
-        ── /api/txs?wallet=..     ──> Helius     the year's transactions, a few pages per call
-        ── /api/tokens (POST)     ──> DexScreener + pump.fun   prices, names, all-time highs
-        engine.js turns the records into the wrap, app.js shows it
-```
+- **The Solana chain, through Helius:** every transaction the wallet made this year. Trades, profit and loss, win rate, rugs, hold times, fees and the calendar all come from here.
+- **pump.fun:** username to wallet, the profile picture and followers, coins launched, today's portfolio value, and each coin's price history for **Left on the table**. These are the addresses pump.fun's own site uses. They were checked against the live site on 2 December 2026 and answer without a login, but they're undocumented and can change. If the username lookup breaks, wallet addresses still work. `/api/profile?user=NAME&raw=1` on your Vercel link shows exactly what pump.fun sent back.
+- **DexScreener:** current market caps and the SOL price.
 
-- `public/engine.js` holds all the maths. The rules it applies are the ones on the site under "How we count".
-- The browser asks for transactions a few pages at a time and shows progress, so no request runs long
-  enough to hit a serverless time limit.
-- Nothing is stored server-side. Finished wraps are cached in the visitor's browser for 6 hours and
-  transaction pages are cached at the CDN.
+pump.fun answers some requests only for its own site (checked 2 December 2026): the list of a user's callouts, follower lists, and its own per-coin positions. The wrap works profit out from the chain instead. There's no "top 0.01% of traders" ranking either: that needs every trader's numbers, which only pump.fun has.
 
-## Check these on your first live run
+## How it counts
 
-The code was tested end to end against stand-in copies of the three upstream APIs, not against the
-real ones (the build environment had no outside network access). Before you share the link:
-
-1. **pump.fun endpoints.** They are the ones pump.fun's own site calls and are undocumented, so field
-   names can shift. Open `/api/profile?user=YOURNAME&raw=1` to see exactly what pump.fun returned next to
-   what the site understood. The pickers live in `lib/pump.js`. If pump.fun blocks your host's IP, the
-   username lookup fails with a clear message and wallet addresses still work.
-2. **Creator fees and all-time highs.** Both are only shown when a recognised field is present
-   (`totalFeesSOL`, `shareholderTotalEarned`, `ath_market_cap`). If the Dev card or the fumble card never
-   appears, compare the `raw` output with `creatorFees()` and `shapeCoin()` in `lib/pump.js`.
-3. **Your own wallet.** Wrap a wallet whose numbers you know and compare.
+The site explains every number under **How we count**. In short: realized profit only, fees included; a coin still held is left out unless it's dead (worth under $15K, or no market at all), in which case the rest counts as a loss; a rug is a dead coin that took 80% or more; **Left on the table** is, for each sale of a pump.fun coin, the coins sold times how far the price climbed afterwards, checked on the 24 coins most likely to have run, so it's a minimum.
 
 ## Cost
 
-Each page of 100 transactions is one Helius Enhanced Transactions request, which costs more credits
-than a plain RPC call (check the rate on your plan). A wallet with 20,000 transactions is about 200
-requests. `maxTx` caps the worst case, and repeat visits are served from cache.
+Each page of 100 transactions is one Helius Enhanced Transactions request, which costs more credits than a plain call (check the rate on your plan). A wallet with 20,000 transactions is about 200 requests. `maxTx` caps the worst case, and repeat visits come from cache.
 
-## Tests
+## On your own computer
 
 ```
-npm test
+HELIUS_API_KEY=your_key node server.js      # http://localhost:3000
+node --test                                 # 18 tests
 ```
 
-16 tests: the profit and loss rules (round trips, average cost, dead coins, airdrops, transfers,
-stablecoins, fumbles) and the three API routes against canned upstream responses.
-
-## Not built yet
-
-- A leaderboard. It needs a database and, if it pays out, a rule set that can't be gamed.
-- A hosted preview image (`og:image`) for link previews: add a 1200x630 PNG and an `og:image` tag.
+The tests cover the profit and loss rules (round trips, average cost, dead coins, airdrops, transfers, stablecoins, left on the table) and the three API routes against canned pump.fun, Helius and DexScreener answers.

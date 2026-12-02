@@ -1,16 +1,20 @@
 'use strict';
-// Runs the whole site with plain Node (no install): `HELIUS_API_KEY=... node server.js`
-// On Vercel this file is not used: /public is served as-is and /api/*.js become functions.
+// Runs the whole site on your own computer with plain Node (no install):
+//   HELIUS_API_KEY=your_key node server.js      -> http://localhost:3000
+// Online this file is not used: GitHub Pages serves the pages and Vercel runs /api.
 
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.PORT) || 3000;
-const PUBLIC = path.join(__dirname, 'public');
+const ROOT = __dirname;
 const ROUTES = { '/api/profile': require('./api/profile'), '/api/txs': require('./api/txs'), '/api/tokens': require('./api/tokens') };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json' };
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.woff': 'font/woff', '.woff2': 'font/woff2' };
+// Only the page and its assets are served; the server code and settings files are not.
+const PAGE_FILES = new Set(['index.html', 'app.js', 'engine.js', 'sample.js']);
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -31,12 +35,13 @@ http.createServer(async (req, res) => {
     catch (err) { console.error(err); if (!res.headersSent) { res.statusCode = 500; res.end('{"error":"server"}'); } }
     return;
   }
-  const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
-  const file = path.join(PUBLIC, rel);
-  if (!file.startsWith(PUBLIC + path.sep)) { res.statusCode = 403; return res.end(); }
-  fs.readFile(file, (err, buf) => {
+  const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+  const ext = path.extname(name);
+  const allowed = !name.includes('/') && (PAGE_FILES.has(name) || (TYPES[ext] && !['.html', '.js'].includes(ext)));
+  if (!allowed) { res.statusCode = 404; return res.end('Not found'); }
+  fs.readFile(path.join(ROOT, name), (err, buf) => {
     if (err) { res.statusCode = 404; return res.end('Not found'); }
-    res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
+    res.setHeader('content-type', TYPES[ext] || 'application/octet-stream');
     res.end(buf);
   });
 }).listen(PORT, () => console.log(`Pump Wrapped on http://localhost:${PORT}`));

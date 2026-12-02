@@ -4,7 +4,7 @@
 // records. The browser keeps calling with `next` until `done`, so no single
 // request runs long enough to hit a serverless time limit.
 
-const { send, WALLET_RE } = require('../lib/http');
+const { send, cors, WALLET_RE } = require('../lib/http');
 const { fetchPage, reduceTx } = require('../lib/helius');
 
 const YEAR = Number(process.env.WRAPPED_YEAR) || 2026;
@@ -13,6 +13,7 @@ const BUDGET_MS = Number(process.env.CALL_BUDGET_MS) || 7000;
 const SIG_RE = /^[1-9A-HJ-NP-Za-km-z]{80,90}$/;
 
 module.exports = async function handler(req, res) {
+  if (cors(req, res)) return;
   const q = req.query || {};
   const wallet = String(q.wallet || '');
   const before = q.before ? String(q.before) : '';

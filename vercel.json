@@ -1,5 +1,12 @@
 {
   "functions": {
     "api/*.js": { "maxDuration": 30 }
-  }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": ".*\\.vercel\\.app" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    }
+  ]
 }

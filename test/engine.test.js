@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const E = require('../public/engine.js');
-const sample = require('../public/sample.js');
+const E = require('../engine.js');
+const sample = require('../sample.js');
 
 const T0 = Date.UTC(2026, 2, 1) / 1000;
 let n = 0;
@@ -76,19 +76,25 @@ test('transactions outside the year and duplicates are ignored', () => {
   near(W.totals.spent, 1);
 });
 
-test('fumble: value at the later top of what was sold, minus what was received', () => {
+test('left on the table: coins sold x (later peak price - price at the sale)', () => {
   const sellT = T0 + 100;
-  const meta = { name: 'Top', symbol: 'TOP', mcap: 1e6, ath: 5e6, athTs: (sellT + 3600) * 1000, supply: 1e15 };
-  const W = run([tx(0, -1, [['Xpump', 1e7]], 0), tx(100, 2, [['Xpump', -1e7]], 0)], { Xpump: meta });
-  near(W.fumble.usd, 5e6 * 0.01 - 2 * 100);     // 1% of supply at a $5M top, sold for 2 SOL at $100
-  const before = run([tx(0, -1, [['Xpump', 1e7]], 0), tx(100, 2, [['Xpump', -1e7]], 0)], { Xpump: Object.assign({}, meta, { athTs: (sellT - 50) * 1000 }) });
-  assert.equal(before.fumble, null);            // the top came before the sell: not a fumble
+  const meta = { name: 'Top', symbol: 'TOP', mcap: 1e6, peaks: [[sellT, 0.00002, 0.0005]] };
+  const items = () => [tx(0, -1, [['Xpump', 1e7]], 0), Object.assign(tx(100, 2, [['Xpump', -1e7]], 0), { t: sellT })];
+  const W = run(items(), { Xpump: meta });
+  near(W.fumble.usd, 1e7 * (0.0005 - 0.00002));
+  near(W.fumble.soldUsd, 200);
+  near(W.fumble.total, W.fumble.usd);
+  assert.equal(W.fumble.coins, 1);
+  const flat = run(items(), { Xpump: Object.assign({}, meta, { peaks: [[sellT, 0.00002, 0.00002]] }) });
+  assert.equal(flat.fumble, null);            // never traded higher after the sale: nothing left behind
 });
 
-test('fumble candidates: sold pump.fun coins, biggest current value first', () => {
+test('fumble candidates: sold pump.fun coins with their sell times, biggest current value first', () => {
   const agg = E.aggregate([tx(0, -1, [['Apump', 1e6]], 0), tx(9, 1, [['Apump', -1e6]], 0), tx(10, -1, [['Bpump', 5e6]], 0), tx(19, 1, [['Bpump', -5e6]], 0),
     tx(20, -1, [['Cpump', 9e6]], 0), tx(30, -1, [['NotPumpCoin', 9e6]], 0), tx(31, 1, [['NotPumpCoin', -9e6]], 0)], { year: 2026 });
-  assert.deepEqual(E.fumbleWanted(agg, { Apump: { mcap: 9e7 }, Bpump: { mcap: 1e4 } }), ['Apump', 'Bpump']);   // C never sold, the last is not a pump.fun mint
+  const want = E.fumbleWanted(agg, { Apump: { mcap: 9e7 }, Bpump: { mcap: 1e4 } });
+  assert.deepEqual(want.map((w) => w.m), ['Apump', 'Bpump']);   // C never sold, the last is not a pump.fun mint
+  assert.deepEqual(want[0].s, [T0 + 9]);
 });
 
 test('the sample year produces a complete wrap', () => {

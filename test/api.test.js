@@ -21,10 +21,14 @@ global.fetch = async (url) => {
   const json = (data, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data) });
   if (url.includes('/users/ghost')) return json({ message: 'not found' }, 404);
   if (url.includes('/users/')) return json({ address: WALLET, username: 'tester', profile_image: 'https://img.example/a.png', followers: 12, following: 3 });
+  if (url.includes('user-created-coins') && global.__reject100 && url.includes('limit=100')) return json({ message: ['limit must not be greater than 50'] }, 400);
   if (url.includes('user-created-coins')) return json({ coins: [{ mint: MINT, name: 'Mine', symbol: 'MINE', created_timestamp: T * 1000, complete: true, usd_market_cap: 90000, ath_market_cap: 400000 }], count: 1 });
-  if (url.includes('/fees/total')) return json({ totalFeesSOL: 1.5 });
-  if (url.includes('/fee-sharing/')) return json({ shareholderTotalEarned: { sol: 0.5 } });
-  if (url.includes('/coins-v2/')) return json({ mint: MINT, name: 'Mine', symbol: 'MINE', usd_market_cap: 90000, ath_market_cap: 400000, ath_market_cap_timestamp: T * 1000, total_supply: 1e15, complete: true });
+  if (url.includes('/balance/summary/')) return json({ success: true, data: { total_value: 7899.76, native_balance: 102.9, sol_price: 71.67, token_count: 36 } });
+  if (url.includes('/candles/')) {
+    const q = new URL(url).searchParams; const c = (t, high, close) => ({ openTimeMs: t * 1000, open: String(close), high: String(high), low: String(close), close: String(close) });
+    if (q.get('res') === '1h') return json({ candles: [c(T - 1800, 0.0011, 0.001), c(T + 1800, 0.004, 0.003)], hasOlder: true });
+    return json({ candles: [c(T - 86400 * 3, 0.5, 0.0004), c(T + 86400, 0.009, 0.002)], hasOlder: false });
+  }
   if (url.includes('/v0/addresses/')) {
     const before = new URL(url).searchParams.get('before-signature');
     if (!before) return json(Array.from({ length: 100 }, (_, i) => buy(i)));
@@ -36,20 +40,20 @@ global.fetch = async (url) => {
   return json({}, 404);
 };
 
-function call(handler, { query = {}, body } = {}) {
+function call(handler, { query = {}, body, method, headers = {} } = {}) {
   return new Promise((resolve) => {
-    const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(text) { resolve({ status: this.statusCode, body: JSON.parse(text), headers: this.headers }); } };
-    handler({ query, body, method: body ? 'POST' : 'GET' }, res);
+    const res = { statusCode: 200, headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(text) { resolve({ status: this.statusCode, body: text ? JSON.parse(text) : null, headers: this.headers }); } };
+    handler({ query, body, headers, method: method || (body ? 'POST' : 'GET') }, res);
   });
 }
 
-test('profile: username resolves to a wallet with profile, launches and fees', async () => {
+test('profile: username resolves to a wallet with profile, launches and portfolio', async () => {
   const r = await call(require('../api/profile'), { query: { user: '@tester' } });
   assert.equal(r.status, 200);
   assert.equal(r.body.wallet, WALLET);
   assert.equal(r.body.username, 'tester');
   assert.equal(r.body.created.length, 1);
-  assert.equal(r.body.fees.sol, 2);
+  assert.equal(r.body.portfolio.usd, 7899.76);
   assert.equal(r.body.links.solscan, 'https://solscan.io/account/' + WALLET);
 });
 
@@ -74,13 +78,14 @@ test('txs: pages through the year, reduces each transaction and stops at the yea
   assert.equal((await call(txs, { query: { wallet: 'nope' } })).status, 400);
 });
 
-test('tokens: market data, SOL price and pump.fun all-time high', async () => {
-  const r = await call(require('../api/tokens'), { body: { mints: [MINT], ath: [MINT] } });
+test('tokens: market data, SOL price, and the price at a sale with the peak after it', async () => {
+  const r = await call(require('../api/tokens'), { body: { mints: [MINT], peaks: [{ m: MINT, s: [T] }] } });
   assert.equal(r.status, 200);
   assert.equal(r.body.solUsd, 150.5);
   assert.equal(r.body.tokens[MINT].symbol, 'MINE');
   assert.equal(r.body.tokens[MINT].mcap, 90000);
-  assert.equal(r.body.tokens[MINT].ath, 400000);
+  // price at the sale = close of the hour it happened in; peak = highest later candle (the earlier 0.5 spike is ignored)
+  assert.deepEqual(r.body.tokens[MINT].peaks, [[T, 0.001, 0.009]]);
 });
 
 test('reduceTx: sells, wrapped SOL, failures and the transfer-list fallback', () => {
@@ -100,4 +105,29 @@ test('reduceTx: sells, wrapped SOL, failures and the transfer-list fallback', ()
   assert.equal(fallback.l, -0.500005);
   assert.deepEqual(fallback.k, [[MINT, 42]]);
   assert.equal(reduceTx({ signature: 's4', timestamp: T, fee: 5000, feePayer: 'someone-else', accountData: [] }, WALLET), null);
+});
+
+test('cross-site access: open by default, preflight answered, ALLOWED_ORIGINS limits it', async () => {
+  const tokens = require('../api/tokens');
+  const pre = await call(tokens, { method: 'OPTIONS', headers: { origin: 'https://example.xyz' } });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers['access-control-allow-origin'], '*');
+  assert.match(pre.headers['access-control-allow-headers'], /content-type/);
+  process.env.ALLOWED_ORIGINS = 'https://mydomain.xyz, https://www.mydomain.xyz/';
+  const ok = await call(require('../api/profile'), { query: { user: 'tester' }, headers: { origin: 'https://www.mydomain.xyz' } });
+  assert.equal(ok.headers['access-control-allow-origin'], 'https://www.mydomain.xyz');
+  const other = await call(require('../api/profile'), { query: { user: 'tester' }, headers: { origin: 'https://someone-else.xyz' } });
+  assert.equal(other.headers['access-control-allow-origin'], undefined);
+  delete process.env.ALLOWED_ORIGINS;
+});
+
+test('coins launched: a rejected page size is retried smaller', async () => {
+  global.__reject100 = true;
+  const before = calls.length;
+  const { createdCoins } = require('../lib/pump');
+  const r = await createdCoins('9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin');
+  global.__reject100 = false;
+  assert.equal(r.coins.length, 1);
+  const used = calls.slice(before).filter((u) => u.includes('user-created-coins'));
+  assert.ok(used[0].includes('limit=100') && used[1].includes('limit=50'));
 });
