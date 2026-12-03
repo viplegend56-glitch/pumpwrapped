@@ -163,3 +163,40 @@ test('the sample year produces a complete wrap', () => {
   assert.ok(E.PERSONAS[W.persona.id]);
   assert.equal(W.win.wins + W.win.losses, W.win.closed);
 });
+
+test('the year as a line: one point a week up to now, adding up to the year’s profit; best and worst month', () => {
+  const s = sample(2026);
+  const W = run(s.items, s.tokens, { profile: s.profile, solUsd: s.solUsd, now: s.now });
+  const today = new Date(s.now * 1000), days = Math.round((Date.UTC(2026, today.getMonth(), today.getDate()) - Date.UTC(2026, 0, 1)) / 864e5) + 1;
+  assert.equal(W.pnl.weeks.length, Math.ceil(days / 7));
+  near(W.pnl.weeks[W.pnl.weeks.length - 1], W.pnl.sol, 0.002);
+  assert.equal(W.pnl.peak.sol, Math.max(...W.pnl.weeks));
+  assert.equal(W.pnl.low.sol, Math.min(...W.pnl.weeks));
+  assert.equal(W.pnl.bestMonth.sol, Math.max(...W.pnl.months));
+  assert.equal(W.pnl.worstMonth.sol, Math.min(...W.pnl.months));
+  // coins lived in: biggest SOL through them first, each with its volume
+  const v = W.top.volume.map((c) => c.vol);
+  assert.ok(v.length === 5 && v.every((x, i) => i === 0 || x <= v[i - 1]));
+  assert.ok(W.hold.quick >= 0 && W.hold.quick <= 1);
+});
+
+test('a year with no green month has no best month, and a past year’s line runs to December', () => {
+  const W = run([tx(43200, -1, [['A', 1000]], 0), tx(43260, 0.5, [['A', -1000]], 0)], { A: live }, { now: Date.UTC(2027, 5, 1) / 1000 });   // midday on 1 March, in any time zone
+  assert.equal(W.pnl.bestMonth, null);
+  assert.equal(W.pnl.worstMonth.month, 2);
+  assert.equal(W.pnl.weeks.length, 53);
+  near(W.pnl.weeks[52], W.pnl.sol, 0.002);
+});
+
+test('the biggest fumble keeps its biggest sale: when, the price then and at the top, and the market caps', () => {
+  const t1 = T0 + 100, t2 = T0 + 200;
+  const meta = { name: 'Top', symbol: 'TOP', mcap: 1e6, price: 0.001, peaks: [[t1, 0.00002, 0.0005], [t2, 0.0001, 0.0002]] };
+  const W = run([tx(0, -1, [['Xpump', 2e7]], 0), Object.assign(tx(100, 2, [['Xpump', -1e7]], 0), { t: t1 }), Object.assign(tx(200, 2, [['Xpump', -1e7]], 0), { t: t2 })], { Xpump: meta });
+  assert.equal(W.fumble.sale.t, t1);
+  near(W.fumble.sale.at, 0.00002); near(W.fumble.sale.top, 0.0005);
+  near(W.fumble.sale.atMcap, 0.00002 * 1e9); near(W.fumble.sale.topMcap, 0.0005 * 1e9);
+  // not a pump.fun coin: supply comes from today's market cap over today's price
+  const other = run([tx(0, -1, [['Other', 1e3]], 0), Object.assign(tx(100, 2, [['Other', -1e3]], 0), { t: t1 })],
+    { Other: { name: 'O', symbol: 'O', mcap: 5e6, price: 0.5, peaks: [[t1, 0.1, 0.4]] } });
+  near(other.fumble.sale.topMcap, 0.4 * 1e7);
+});

@@ -1,11 +1,12 @@
 'use strict';
 // POST /api/rank { user: pump.fun username or wallet }
-//   -> { entry, ranks: { pnl: 3, best: 12, ... }, fresh }
+//   -> { entry, ranks: { pnl: 3, best: 12, ... }, counts: { pnl: 1204, ... }, fresh }
+// The page calls this by itself after every wrap, so every wallet wrapped here is on the board.
 // Puts a wallet on the leaderboard, or refreshes it. The numbers are worked out here, from the
 // chain, never taken from the browser, so nobody can post a made-up year. The server reads the
 // wallet the same way the page does (reader.js, through this site's own /api/trades), so right
 // after someone wraps a wallet every page comes out of Vercel's cache: no Helius credits.
-// A wallet is worked out again at most every six hours; one address can ask 10 times an hour.
+// A wallet is worked out again at most every six hours; one address can ask 20 times an hour.
 
 const { send, cors, getJson, pool } = require('../lib/http');
 const store = require('../lib/store');
@@ -20,7 +21,7 @@ const E = require('../engine.js');
 
 const YEAR = Number(process.env.WRAPPED_YEAR) || 2026;
 const MAX_TX = 150000, FRESH_MS = 6 * 3600e3;
-const PER_HOUR = Number(process.env.RANK_PER_HOUR) || 10, PER_DAY = Number(process.env.RANK_PER_DAY) || 400;
+const PER_HOUR = Number(process.env.RANK_PER_HOUR) || 20, PER_DAY = Number(process.env.RANK_PER_DAY) || 1500;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 const ipOf = (req) => String((req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip'])) || 'unknown').split(',')[0].trim().slice(0, 60);
@@ -81,7 +82,7 @@ module.exports = async function handler(req, res) {
 
     // Worked out in the last six hours: the same numbers, no new reading.
     const known = await board.getEntry(wallet);
-    if (known && Date.now() - known.at < FRESH_MS) return send(res, 200, { entry: known, ranks: await board.ranks(wallet), fresh: false });
+    if (known && Date.now() - known.at < FRESH_MS) { const rk = await board.ranks(wallet); return send(res, 200, { entry: known, ranks: rk, counts: rk.counts, fresh: false }); }
 
     const hour = Math.floor(Date.now() / 3600e3), day = new Date().toISOString().slice(0, 10), ip = ipOf(req);
     const lim = await store.pipe([['INCR', 'pw:rl:rank:' + ip + ':' + hour], ['EXPIRE', 'pw:rl:rank:' + ip + ':' + hour, 3700], ['INCR', 'pw:rl:rank:' + day], ['EXPIRE', 'pw:rl:rank:' + day, 90000]]);
@@ -102,7 +103,7 @@ module.exports = async function handler(req, res) {
     const entry = board.summary(W);
     const ranks = await board.save(entry);
     await stats.bump('ranked', 1);
-    send(res, 200, { entry, ranks, fresh: true });
+    send(res, 200, { entry, ranks, counts: ranks.counts, fresh: true });
   } catch (err) {
     const code = err && err.code ? err.code : 'server';
     send(res, code === 'store_error' || code === 'no_store' ? 503 : 502, { error: code });

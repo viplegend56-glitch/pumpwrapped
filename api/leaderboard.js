@@ -1,5 +1,5 @@
 'use strict';
-// GET /api/leaderboard?by=pnl|best|win|trades|rugs|fumble|rekt
+// GET /api/leaderboard?by=pnl|rekt|fumble|best|coins|win|trades|rugs
 //   -> { by, label, count, rows: [{ rank, w, u, a, p, value, ... }] }
 // The top 50 of a category. Cached for two minutes.
 

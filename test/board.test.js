@@ -128,6 +128,9 @@ test('rank: the server works the year out itself, through its own API, and files
   assert.equal(r.body.entry.trades, 2);
   assert.equal(r.body.ranks.pnl, 1);
   assert.equal(r.body.ranks.win, null);                                           // fewer than 20 finished coins
+  assert.equal(r.body.ranks.coins, 1);                                            // most aped: on the list from one coin
+  assert.equal(r.body.entry.coins, 1);
+  assert.deepEqual([r.body.counts.pnl, r.body.counts.coins, r.body.counts.win], [1, 1, 0]);
   const reads = fetchLog.slice(before).filter((u) => u.startsWith('https://self.test/api/trades'));
   assert.ok(reads.length >= 2 && reads.every((u) => u.includes('mode=out') && u.includes('v=4')), 'reads ' + reads.length);
   // again within six hours: the same entry, nothing read
@@ -158,6 +161,7 @@ test('leaderboard: the top of a list, with the record; a wallet taken off stays 
   assert.match(r.headers['cache-control'], /s-maxage=120/);
   assert.equal((await call(lb, { query: { by: 'rekt' } })).body.rows[0].w, WALLET);    // the same list, from the bottom
   assert.equal((await call(lb, { query: { by: 'nonsense' } })).body.by, 'pnl');
+  assert.equal((await call(lb, { query: { by: 'coins' } })).body.rows[0].value, 1);
   const H = auth('correct horse battery');
   const hid = await call(admin, { headers: H, body: { action: 'hide', wallet: WALLET } });
   assert.deepEqual(hid.body.board.hidden, [WALLET]);
@@ -185,4 +189,15 @@ test('dev page check: database and Helius, without showing the key', async () =>
   const r = await call(admin, { headers: auth('correct horse battery'), body: { action: 'check' } });
   assert.equal(r.body.store, 'works');
   assert.equal(JSON.stringify(r.body).includes('test-key'), false);
+});
+
+test('board record: the biggest fumble keeps its coin and the market caps at the sale and the top', () => {
+  const board = require('../lib/board');
+  const W = { wallet: WALLET, profile: { username: 'x', avatar: null }, persona: { name: 'Paper Hands' }, pnl: { sol: 1 }, win: { rate: 0.5, closed: 4 },
+    best: null, worst: null, totals: { trades: 9, coins: 3, volume: 4 }, rugs: { count: 0 },
+    fumble: { total: 5123.4, coin: { symbol: 'ANSEM' }, sale: { atMcap: 262000.4, topMcap: 4.5e8 } } };
+  const s = board.summary(W);
+  assert.deepEqual(s.fum, { s: 'ANSEM', at: 262000, top: 450000000 });
+  assert.equal(s.fumble, 5123);
+  assert.equal(board.summary(Object.assign({}, W, { fumble: null })).fum, null);
 });

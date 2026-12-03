@@ -8,6 +8,7 @@ const WALLET = '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU';
 const MINT = 'CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump';
 const SIG = (i) => String(i).padStart(4, '1') + 'x'.repeat(84);
 const T = Date.UTC(2026, 5, 1) / 1000;
+const SERIES = 'Ser1esMintForTests' + 'X'.repeat(22) + 'pump';
 
 const buy = (i) => ({ signature: SIG(i), timestamp: T - i, fee: 5000, feePayer: WALLET, transactionError: null,
   accountData: [
@@ -59,6 +60,12 @@ global.fetch = async (url, opts) => {
   if (url.includes('/balance/summary/')) return json({ success: true, data: { total_value: 7899.76, native_balance: 102.9, sol_price: 71.67, token_count: 36 } });
   if (url.includes('/candles/')) {
     const q = new URL(url).searchParams; const c = (t, high, close) => ({ openTimeMs: t * 1000, open: String(close), high: String(high), low: String(close), close: String(close) });
+    // a coin sold on T that ran 50x a hundred days later; its newest daily page starts after the sale
+    if (url.includes(SERIES)) {
+      const day = (d) => c(T + d * 86400, d === 100 ? 0.06 : d === 120 ? 5 : 0.0012, d === 100 ? 0.05 : 0.001);
+      const days = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => day(a + i));
+      return json(q.get('to') ? { candles: days(-5, 9), hasOlder: false } : { candles: days(10, 159), hasOlder: true });
+    }
     if (url.includes('WICKpump')) return json({ candles: q.get('res') === '1h' ? [c(T - 1800, 0.0011, 0.001), c(T + 1800, 0.5, 0.0012), c(T + 5400, 0.002, 0.0015)] : [], hasOlder: false });
     if (q.get('res') === '1h') return json({ candles: [c(T - 1800, 0.0011, 0.001), c(T + 1800, 0.004, 0.003)], hasOlder: true });
     return json({ candles: [c(T - 86400 * 3, 0.5, 0.0004), c(T + 86400, 0.009, 0.002)], hasOlder: false });
@@ -344,4 +351,19 @@ test('tokens: one absurd candle high counts as at most three times where the can
   const pump = require('../lib/pump');
   const rows = await pump.peaksFor('WICKpump', [T]);
   assert.deepEqual(rows, [[T, 0.001, 0.0036]]);                           // 3 x 0.0012, not the 0.5 wick
+});
+
+test('tokens: the fumble chart is the price from the day of the sale on, the run-up kept, the top capped like the peaks', async () => {
+  const before = calls.length;
+  const r = await call(require('../api/tokens'), { body: { mints: [], series: { m: SERIES, t: T } } });
+  assert.equal(r.status, 200);
+  const s = r.body.tokens[SERIES].series;
+  assert.equal(s.res, '1d');
+  assert.equal(s.pts[0][0], T - 86400);                                  // starts the day before the sale: an older page was read
+  assert.ok(calls.slice(before).some((u) => u.includes(SERIES) && u.includes('to=')));
+  assert.ok(s.pts.length <= 91 && s.pts.every((p, i) => i === 0 || p[0] > s.pts[i - 1][0]));
+  assert.ok(s.pts.some((p) => p[0] === T + 100 * 86400 && p[1] === 0.05), 'the run-up is not skipped');
+  assert.deepEqual(s.top, [T + 100 * 86400, 0.06]);                      // the 5.0 print is capped to 3x its close
+  const none = await call(require('../api/tokens'), { body: { mints: [], series: { m: 'not a mint', t: T } } });
+  assert.deepEqual(none.body.tokens, {});
 });

@@ -180,8 +180,21 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
 #loader .stage{font-weight:600;margin-top:.3rem;min-height:1.6em}
 #loader .btn{margin-top:1.6rem}
 
-#story{background:var(--ink)}
-.frame{position:relative;width:min(100vw,calc(100dvh * 9 / 16),460px);height:min(100dvh,818px);overflow:hidden;border-radius:22px;container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#story{background:var(--ink);--glow:#FF6FB1;transition:--glow .9s ease}
+#story > .frame,#story > .nav-btn{z-index:1}
+/* behind the cards: a glow and slow candy-stripe rays in the colour of the card on show, sweets drifting up */
+@property --glow{syntax:'<color>';inherits:true;initial-value:#FF6FB1}
+.sbg{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.sbg::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 44% 64% at 50% 50%,var(--glow),transparent 74%);opacity:.5}
+.sbg::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.1) 1.6px,transparent 1.8px);background-size:22px 22px}
+.sbg .rays{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;background:repeating-conic-gradient(var(--glow) 0deg 7deg,transparent 7deg 15deg);opacity:.17;
+  -webkit-mask:radial-gradient(closest-side,#000 12%,transparent 78%);mask:radial-gradient(closest-side,#000 12%,transparent 78%);animation:spin 140s linear infinite}
+.sbg .fl{position:absolute;top:0;left:var(--x);width:var(--s);height:auto;animation:drift var(--d) linear var(--dl) infinite}
+.sbg .bb{display:block;border-radius:50%;aspect-ratio:1;border:3px solid rgba(255,248,251,.6);background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.9) 0 9%,transparent 11%),rgba(255,255,255,.08)}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes drift{from{transform:translateY(calc(100vh + 40px)) rotate(var(--r))}to{transform:translateY(-140px) rotate(calc(var(--r) + 200deg))}}
+.frame{position:relative;width:min(100vw,calc(100dvh * 9 / 16),460px);height:min(100dvh,818px);overflow:hidden;border-radius:22px;container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  box-shadow:0 0 0 4px rgba(255,248,251,.16),0 26px 70px -12px rgba(0,0,0,.6)}
 .bars{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:4px;z-index:3}
 .bars i{flex:1;height:4px;border-radius:2px;background:rgba(27,20,100,.22);overflow:hidden}
 .bars i b{display:block;height:100%;width:0;background:currentColor}
@@ -189,6 +202,11 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
 .nav-btn{position:absolute;top:50%;width:52px;height:52px;margin-top:-26px;border-radius:50%;border:0;background:var(--paper);color:var(--ink);font-size:1.4rem;font-weight:800}
 .nav-btn.prev{left:calc(50% - min(50vw,230px) - 76px)}
 .nav-btn.next{right:calc(50% - min(50vw,230px) - 76px)}
+.nav-btn.next.fin{background:var(--yellow)}
+.snd-x{right:98px;display:grid;place-items:center}
+.snd-x svg{width:24px;height:24px}
+.snd-x.ask{animation:breathe 1.4s ease-in-out infinite}
+.snd-x.ask::after{content:"";position:absolute;inset:4px;border-radius:50%;border:2px solid currentColor;opacity:.6}
 .slide{position:absolute;inset:0;padding:74px 28px 26px;display:flex;flex-direction:column;color:var(--ink)}
 .slide.dark{color:var(--paper)}
 .slide > *{position:relative;z-index:1}
@@ -239,11 +257,57 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
 .pips i.w{background:var(--mint)}
 .pops{display:flex;flex-wrap:wrap;gap:6px}
 .pops svg{width:30px;height:30px}
-.pcard{background:var(--paper);color:var(--ink);border:4px solid var(--ink);border-radius:20px;padding:1.6rem 1.3rem 1.7rem;transform:rotate(-3deg);margin:2.2rem 0 0;aspect-ratio:5/6;display:flex;flex-direction:column;justify-content:flex-end}
-.pcard svg{width:128px;height:128px;margin-bottom:auto}
-.pcard h3{font-size:3.3rem;line-height:.9;margin:.8rem 0 .7rem}
-.pcard p{font-weight:600;font-size:1.08rem}
-.share-thumb{width:100%;border-radius:12px;border:3px solid var(--ink);display:block;margin-top:.9rem}
+.months .m i.neg{background:var(--red)}
+/* the year as a line, and the one that got away */
+.cum,.fum{display:block;width:100%;height:auto;overflow:visible}
+.cum .ln,.fum .ln{fill:none;stroke:currentColor;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
+.cum .ar,.fum .ar{fill:currentColor;opacity:.15}
+.cum .zero{stroke:currentColor;stroke-width:2;stroke-dasharray:4 5;opacity:.45}
+.fum .zero{stroke:currentColor;stroke-width:2;opacity:.25}
+.pt{stroke:var(--ink);stroke-width:3}
+.pt.hi{fill:var(--yellow)} .pt.sold{fill:var(--paper)} .pt.end{fill:currentColor;stroke:none}
+.pt-l{font:800 15px var(--body);fill:currentColor;paint-order:stroke fill;stroke-width:6px;stroke-linejoin:round}
+.cum.up .pt-l{stroke:var(--mint)} .cum.down .pt-l{stroke:var(--red)} .fum .pt-l{stroke:var(--pink)}
+.ax text{font:700 13.5px var(--body);fill:currentColor;opacity:.72}
+/* the coins you lived in */
+.vols{list-style:none;margin:1.3rem 0 0;padding:0;display:grid;gap:.8rem}
+.vols li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.8rem;row-gap:.3rem;align-items:center}
+.vn{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vv{font-family:var(--display);font-size:1.15rem;line-height:1;white-space:nowrap}
+.vols i{position:relative;height:12px;border-radius:6px;background:rgba(27,20,100,.14);overflow:hidden}
+.vols i::before{content:"";position:absolute;top:0;bottom:0;left:0;width:var(--w);background:var(--ink);border-radius:6px}
+.vols small{font-weight:700;font-size:.8rem;text-align:right;white-space:nowrap;opacity:.8}
+/* the last card */
+.slide.end{padding-top:68px;overflow-y:auto;scrollbar-width:none}
+.slide.end::-webkit-scrollbar{display:none}
+.end .s-kicker{font-size:1.15rem}
+.who{display:flex;align-items:center;gap:.75rem;margin:.45rem 0 .35rem}
+.who svg{width:58px;height:58px;flex:none;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:7px;transform:rotate(-6deg)}
+.who .s-big{font-size:3.3rem;margin:0;flex:1;min-width:0}
+.who-line{font-size:1.02rem;margin-bottom:.95rem}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.st{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:.45rem .7rem .55rem;min-width:0}
+.st:nth-child(odd){transform:rotate(-1deg)} .st:nth-child(even){transform:rotate(1deg)}
+.st span{display:block;font-weight:700;font-size:.78rem;opacity:.75}
+.st b{display:block;font-family:var(--display);font-weight:400;font-size:1.75rem;line-height:1.08;white-space:nowrap}
+.st small{display:block;font-weight:700;font-size:.74rem;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st.up{background:var(--mint)} .st.down{background:var(--red);color:var(--paper)}
+.st:nth-child(2){--i:1}.st:nth-child(3){--i:2}.st:nth-child(4){--i:3}.st:nth-child(5){--i:4}.st:nth-child(6){--i:5}
+.rank-line{font-weight:700;font-size:.92rem;line-height:1.35;margin-top:.8rem}
+.lnk{border:0;background:none;padding:0;font:inherit;font-weight:800;color:inherit;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.end-btns{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.85rem;position:relative;z-index:2}
+.end-btns .btn{font-size:.9rem;padding:.62rem .5rem;text-align:center}
+.end-btns .post{grid-column:1 / -1;font-size:1.12rem;padding:.85rem 1rem}
+.end-note{font-weight:700;font-size:.85rem;line-height:1.35;min-height:1.2em;margin-top:.55rem}
+.end-note a{font-weight:800}
+.end .s-foot{padding-top:.5rem}
+@media (max-height:720px){
+  .end .who-line,.end .s-foot{display:none}
+  .end .stats{margin-top:.5rem}
+  .who svg{width:46px;height:46px;padding:5px}
+  .who .s-big{font-size:2.7rem}
+  .st b{font-size:1.45rem}
+}
 
 /* panels (share + battle) */
 .scrim{background:rgba(27,20,100,.82);overflow:auto;padding:1rem;z-index:60}
@@ -342,7 +406,7 @@ body[data-view=battle] footer,body[data-view=top] footer{border-top:2px solid rg
 .lb-add label{font-family:var(--display);font-weight:400;font-size:1.7rem;line-height:1;margin-bottom:.5rem}
 .lb-add .hint{font-weight:600;font-size:.95rem;margin-bottom:.9rem;max-width:44ch}
 .lb-ok{margin-top:.8rem;background:var(--ink);color:var(--yellow);padding:.75rem 1rem;border-radius:14px;font-weight:700}
-body:not(.lb-on) [data-rank]{display:none}
+body:not(.lb-on) [data-lb]{display:none}
 /* the fight: health bars, two fighters, a round at a time */
 .fstage{position:relative;max-width:58rem;margin:1.2rem auto 0;cursor:pointer;-webkit-user-select:none;user-select:none}
 .fstage.done{cursor:auto}
@@ -474,7 +538,9 @@ body:not(.lb-on) [data-rank]{display:none}
 @keyframes dealOut{to{opacity:0;transform:translateX(-24%) scale(.9) rotate(-5deg)}}
 @keyframes dealOutBack{to{opacity:0;transform:translateX(24%) scale(.9) rotate(5deg)}}
 @keyframes firstIn{from{opacity:0;transform:scale(.82) rotate(-4deg)}}
-@keyframes flipIn{0%{opacity:0;transform:perspective(900px) rotateY(-115deg) rotate(-3deg) scale(.7)}60%{opacity:1;transform:perspective(900px) rotateY(14deg) rotate(-3deg) scale(1.05)}100%{transform:perspective(900px) rotateY(0) rotate(-3deg)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pin{from{opacity:0;transform:scale(0)}}
+@keyframes growX{from{transform:scaleX(0)}}
 @keyframes marquee{to{transform:translateX(-50%)}}
 @keyframes wiggle{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(-2.5deg) translateY(-8px)}}
 
@@ -500,8 +566,16 @@ body:not(.lb-on) [data-rank]{display:none}
 .play .s-deco.bub{animation:floatUp .9s .25s cubic-bezier(.2,1.15,.3,1) both,bob 4.5s 1.2s ease-in-out infinite}
 .play .s-deco.bub.popme{animation:floatUp .8s .25s cubic-bezier(.2,1.15,.3,1) both,popAway .22s 1.55s ease-in forwards}
 .play .s-deco.burst{animation:burstIn .5s 1.68s both}
-.play .pcard{animation:flipIn .9s .5s cubic-bezier(.2,.9,.3,1) both}
-.play .share-thumb{animation:punch .6s .35s both}
+.play .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.5s .95s cubic-bezier(.45,0,.2,1) forwards}
+.play .cum .ar,.play .fum .ar{animation:fade .7s 1.9s both}
+.play .pt,.play .pt-l{transform-box:fill-box;transform-origin:center;animation:pin .4s 2.25s cubic-bezier(.2,1.6,.4,1) both}
+.play .vols li{animation:rise .45s both;animation-delay:calc(1s + var(--i,0) * .12s)}
+.play .vols i::before{transform-origin:left;animation:growX .7s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(1.2s + var(--i,0) * .12s)}
+.play .who svg{animation:punch .6s .25s both}
+.play .who-line{animation:rise .5s .6s both}
+.play .st{animation:rise .45s both;animation-delay:calc(.75s + var(--i,0) * .08s)}
+.play .rank-line{animation:fade .4s both}
+.play .end-btns{animation:rise .5s 1.25s both}
 .slide:not(.play) .popme{display:none}
 .frame.paused *{animation-play-state:paused!important}
 .pause-btn{right:54px}
@@ -594,10 +668,11 @@ body:not(.lb-on) [data-rank]{display:none}
   .lb-add{transform:none}
   .card-peek{font-size:.8rem;padding:.65rem .8rem;transform:rotate(7deg) translate(3%,-15%)}
   .card-peek b{font-size:1.1rem}
-  .frame{border-radius:0;width:100vw;height:100dvh}
+  .frame{border-radius:0;width:100vw;height:100dvh;box-shadow:none}
 }
 @media (prefers-reduced-motion:no-preference){ .bubble.live{animation:breathe 1.6s ease-in-out infinite} }
-@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important;scroll-behavior:auto!important} }
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important;scroll-behavior:auto!important} .sbg .fl,.sbg .rays{display:none} }
+@media (max-width:640px){ .sbg{display:none} }
 </style>
 </head>
 <body class="dots">
@@ -612,6 +687,8 @@ body:not(.lb-on) [data-rank]{display:none}
     <g id="i-grinder" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 19Q24 1 42 19"/><path d="M24 10v34"/></g>
     <g id="i-tourist" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><rect x="7" y="16" width="34" height="25" rx="5"/><path d="M18 16v-6h12v6M16 16v25M32 16v25"/></g>
     <g id="i-pop" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 3v6M15 21v6M3 15h6M21 15h6M6.5 6.5l4 4M19.5 19.5l4 4M23.5 6.5l-4 4M10.5 19.5l-4 4"/></g>
+    <g id="i-candy" stroke="#1B1464" stroke-width="2.5" stroke-linejoin="round"><path d="M18 20 3 8l4 12-4 12zM46 20l15-12-4 12 4 12z" fill="currentColor"/><ellipse cx="32" cy="20" rx="15.5" ry="12.5" fill="currentColor"/><path d="M24 9.6c3.6 6.4 3.6 14.4 0 20.8M33 7.6c3.8 7.6 3.8 17.2 0 24.8" fill="none" stroke="#FFF8FB" stroke-width="3" stroke-linecap="round" opacity=".7"/></g>
+    <g id="i-mint" stroke="#1B1464" stroke-width="2.5" stroke-linejoin="round"><circle cx="20" cy="20" r="16" fill="#FFF8FB"/><path d="M20 20h14.6A14.6 14.6 0 0 1 30.3 30.3zM20 20v14.6A14.6 14.6 0 0 1 9.7 30.3zM20 20H5.4A14.6 14.6 0 0 1 9.7 9.7zM20 20V5.4a14.6 14.6 0 0 1 10.3 4.3z" fill="currentColor" stroke-width="0"/><circle cx="20" cy="20" r="16" fill="none"/></g>
   </defs>
 </svg>
 
@@ -641,7 +718,7 @@ body:not(.lb-on) [data-rank]{display:none}
           <input id="user" name="user" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="wallet or username" maxlength="120">
           <button class="btn" type="submit">Unwrap my year</button>
         </div>
-        <p class="hint">Read-only: nothing to connect or sign. Never paste a seed phrase.<br>Unofficial fan tool, not made by or affiliated with pump.fun.</p>
+        <p class="hint">Read-only: nothing to connect or sign. Never paste a seed phrase.<span data-lb> Wrapped wallets show up on the public leaderboard.</span><br>Unofficial fan tool, not made by or affiliated with pump.fun.</p>
         <p class="err" id="form-err" role="alert" hidden></p>
       </form>
     </div>
@@ -711,6 +788,7 @@ body:not(.lb-on) [data-rank]{display:none}
       <details><summary>How is profit worked out?</summary><p>Realized only, fees included. Bags you still hold don’t count unless the coin is dead. When part of a bag came in for free (an airdrop, or coins from before <span data-year>2026</span>), a sale counts only for the share you paid for. Dollar figures use today’s SOL price.</p></details>
       <details><summary>What’s a rug?</summary><p>A coin you lost 80% or more on that’s now worth under $15K.</p></details>
       <details><summary>What’s left on the table?</summary><p>What the coins you sold went on to be worth at their top, minus what you got for them. We check your 24 likeliest coins, so it’s a minimum.</p></details>
+      <details data-lb><summary>Who’s on the leaderboard?</summary><p>Every wallet wrapped on this site, in every list it qualifies for. The site reads each year off the chain itself and works it out again at most every six hours, so nobody can post made-up numbers. Want a wallet taken off? Ask the site owner.</p></details>
       <details><summary>Is it safe?</summary><p>It only reads public data. There’s nothing to connect and nothing to sign.</p></details>
     </div>
   </div>
@@ -746,22 +824,23 @@ body:not(.lb-on) [data-rank]{display:none}
   <div class="inner">
     <div class="lb-head">
       <h1>Leaderboard</h1>
-      <p>Every number here was read off the chain by the site, not typed in.</p>
+      <p>Every wallet wrapped here, ranked. The site reads each year off the chain itself, so nobody can type in their own numbers.</p>
     </div>
     <div class="lb-cats" role="group" aria-label="Rank by">
-      <button type="button" data-cat="pnl" aria-pressed="true">Profit</button>
+      <button type="button" data-cat="pnl" aria-pressed="true">Best year</button>
+      <button type="button" data-cat="rekt" aria-pressed="false">Worst year</button>
+      <button type="button" data-cat="fumble" aria-pressed="false">Biggest fumble</button>
       <button type="button" data-cat="best" aria-pressed="false">Biggest win</button>
+      <button type="button" data-cat="coins" aria-pressed="false">Most aped</button>
       <button type="button" data-cat="win" aria-pressed="false">Win rate</button>
       <button type="button" data-cat="trades" aria-pressed="false">Most trades</button>
       <button type="button" data-cat="rugs" aria-pressed="false">Most rugs</button>
-      <button type="button" data-cat="fumble" aria-pressed="false">Left on the table</button>
-      <button type="button" data-cat="rekt" aria-pressed="false">Most rekt</button>
     </div>
     <div class="lb-card"><ol class="lb-list" id="lb-list" aria-live="polite"></ol></div>
     <p class="lb-note" id="lb-note"></p>
     <form class="lb-add" id="lb-form" novalidate>
-      <label for="lb-user">Get on the board</label>
-      <p class="hint">Paste a pump.fun username or wallet. The site reads its year and files it in every list it qualifies for.</p>
+      <label for="lb-user">Not on it yet?</label>
+      <p class="hint">Wrapping a year puts the wallet on the board by itself. To add one without the cards, paste a pump.fun username or wallet here.</p>
       <div class="field"><span class="at" aria-hidden="true">@</span><input id="lb-user" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username or wallet" maxlength="120"><button class="btn" type="submit">Rank it</button></div>
       <p class="err" id="lb-err" role="alert" hidden></p>
       <p class="lb-ok" id="lb-ok" role="status" hidden></p>
@@ -789,9 +868,25 @@ body:not(.lb-on) [data-rank]{display:none}
 
 <!-- story -->
 <div class="overlay" id="story" hidden role="dialog" aria-modal="true" aria-label="Your year, card by card">
+  <div class="sbg" aria-hidden="true">
+    <div class="rays"></div>
+    <svg class="fl" viewBox="0 0 64 40" style="--x:5%;--s:70px;--d:27s;--dl:-3s;--r:-25deg;color:var(--yellow)"><use href="#i-candy"/></svg>
+    <svg class="fl" viewBox="0 0 40 40" style="--x:15%;--s:44px;--d:33s;--dl:-19s;--r:10deg;color:var(--pink)"><use href="#i-mint"/></svg>
+    <i class="fl bb" style="--x:24%;--s:36px;--d:21s;--dl:-9s;--r:0deg"></i>
+    <svg class="fl" viewBox="0 0 30 30" style="--x:11%;--s:30px;--d:25s;--dl:-14s;--r:0deg;color:var(--yellow)"><use href="#i-pop"/></svg>
+    <svg class="fl" viewBox="0 0 64 40" style="--x:21%;--s:54px;--d:30s;--dl:-24s;--r:30deg;color:var(--mint)"><use href="#i-candy"/></svg>
+    <i class="fl bb" style="--x:3%;--s:22px;--d:17s;--dl:-6s;--r:0deg"></i>
+    <svg class="fl" viewBox="0 0 64 40" style="--x:76%;--s:62px;--d:29s;--dl:-11s;--r:20deg;color:var(--pink)"><use href="#i-candy"/></svg>
+    <svg class="fl" viewBox="0 0 40 40" style="--x:88%;--s:48px;--d:35s;--dl:-27s;--r:-15deg;color:var(--red)"><use href="#i-mint"/></svg>
+    <i class="fl bb" style="--x:71%;--s:30px;--d:20s;--dl:-2s;--r:0deg"></i>
+    <svg class="fl" viewBox="0 0 30 30" style="--x:93%;--s:28px;--d:23s;--dl:-16s;--r:0deg;color:var(--mint)"><use href="#i-pop"/></svg>
+    <svg class="fl" viewBox="0 0 64 40" style="--x:83%;--s:46px;--d:26s;--dl:-21s;--r:-35deg;color:var(--yellow)"><use href="#i-candy"/></svg>
+    <i class="fl bb" style="--x:95%;--s:40px;--d:24s;--dl:-12s;--r:0deg"></i>
+  </div>
   <button class="nav-btn prev" type="button" data-nav="-1" aria-label="Previous card">&#8249;</button>
   <div class="frame" id="frame">
     <div class="bars" id="bars"></div>
+    <button class="x-btn snd-x" type="button" id="story-snd" data-snd="icon" aria-label="Sound"></button>
     <button class="x-btn pause-btn" type="button" id="story-pause" aria-label="Pause" aria-pressed="false"></button>
     <button class="x-btn" type="button" id="story-close" aria-label="Close">&times;</button>
     <div id="slide-host"></div>
@@ -820,8 +915,8 @@ body:not(.lb-on) [data-rank]{display:none}
 </div>
 
 <!-- The ?v= number changes with every release, so browsers fetch the new scripts straight away. -->
-<script src="engine.js?v=1.8.0"></script>
-<script src="reader.js?v=1.8.0"></script>
-<script src="app.js?v=1.8.0"></script>
+<script src="engine.js?v=1.9.0"></script>
+<script src="reader.js?v=1.9.0"></script>
+<script src="app.js?v=1.9.0"></script>
 </body>
 </html>

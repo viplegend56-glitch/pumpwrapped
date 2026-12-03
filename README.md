@@ -82,7 +82,9 @@ On the dev page:
 - **Leaderboard.** Take a wallet off the board for good (and put it back).
 - **Checks.** Whether Helius and the database answer.
 
-How the leaderboard stays honest: the page never sends numbers. **Rank it** (on the Leaderboard page, or **Add to leaderboard** on the last card of a year) sends only the username or wallet, and the server reads that wallet's year from the chain itself, with the same code and the same addresses the page uses (`reader.js`). Right after someone wraps a wallet, every one of those pages is already in Vercel's cache, so the check costs no Helius credits. A wallet is worked out again at most every six hours. One address can rank 10 wallets an hour, and the whole site 400 a day (`RANK_PER_HOUR` and `RANK_PER_DAY` in Vercel change that). Wallets with more than 150,000 transactions this year can't be checked in full, so they're turned away rather than listed with half a year. Win rate only lists wallets with 20 or more finished coins.
+Every wallet wrapped on the site goes on the board by itself (both players of a fight too), in eight lists: best year, worst year, biggest fumble, biggest win, most aped (coins bought), win rate, most trades and most rugs. The last card of a year says where it landed. The site tells people this under the wallet box and in **How we count**, and **Rank it** on the Leaderboard page adds a wallet without the cards.
+
+How the leaderboard stays honest: the page never sends numbers. It sends only the wallet address, and the server reads that wallet's year from the chain itself, with the same code and the same addresses the page uses (`reader.js`). Right after someone wraps a wallet, every one of those pages is already in Vercel's cache, so the check costs no Helius credits. A wallet is worked out again at most every six hours; asking again sooner gets the saved numbers back. One address can rank 20 wallets an hour, and the whole site 1,500 a day (`RANK_PER_HOUR` and `RANK_PER_DAY` in Vercel change that). Wallets with more than 150,000 transactions this year can't be checked in full, so they're turned away rather than listed with half a year. Win rate only lists wallets with 20 or more finished coins.
 
 ### Optional: only your site may use the server
 
@@ -108,7 +110,15 @@ Share links work as `https://pumpwrapped.site/?u=username`. `https://pumpwrapped
 
 Every stat is a round. The round's winner lands a hit (a crit when it wasn't close), the loser's health bar drops, back-to-back wins make a combo, and a tie is a clash. Winning by five rounds or more ends in a K.O.; otherwise it goes to the scorecard. Health is only for show: every hit is 14, a crit 17, so the player who won more rounds always ends with more health. A click or Enter skips to the end, and with reduced motion turned on the result shows straight away.
 
-The music and sound effects are made in the browser with Web Audio (an original loop, nothing downloaded, no licence needed). Browsers only allow sound after a click, so a shared fight link shows **Tap for sound**. The speaker button turns it off, and the choice is remembered.
+### Sound
+
+Two original loops, made in the browser with Web Audio (nothing downloaded, no licence needed): a fast one for fights, with the hits, bells and stingers, and a bright, easy one under the cards of a year, which picks up a shaker, an arpeggio and a bell tune as it goes round. Pausing the cards turns the music down. Browsers only allow sound after a click, so a shared link shows **Tap for sound** (on the cards, the speaker icon pulses) and the first tap starts it. The speaker turns sound off everywhere, and the choice is remembered.
+
+### The cards
+
+Sixteen at most, in this order: the cover; trades; the calendar; profit, with the year drawn as a line week by week and its high (or low) marked; month by month; win rate; best and worst trade; the coins you lived in (the five that took the most SOL, and their share of everything traded); rugs; left on the table, with a chart of the biggest fumble's price from the day of the sale to now, the sale and the top marked; most aped; hold time, with how many coins were gone inside ten minutes; coins launched; fees; and the last card: the trader type, the year in six numbers, where the wallet landed on the leaderboard, and **Post on X**, **Share image**, **Battle a friend**, **Watch again** and **Wrap another**. Cards with nothing to show are left out. Next on the last card closes the story.
+
+**Post on X** makes the share card as a picture. On a phone it opens the share sheet with the picture and the words together (pick X there). On a computer it copies the picture and opens the post with the words filled in, ready to paste the picture into with Ctrl+V.
 
 The address in `og:image` and `og:url` near the top of `index.html` is `https://pumpwrapped.site`. Change it there if the domain changes.
 

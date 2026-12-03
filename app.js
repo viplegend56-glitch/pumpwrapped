@@ -27,7 +27,7 @@
   function num(n) { var a = Math.abs(n), d = a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3; return a.toLocaleString('en-US', { maximumFractionDigits: d }); }
   function sol(n, sign) { return (n < 0 ? '−' : sign && n > 0 ? '+' : '') + num(n) + ' SOL'; }
   function usd(n, sign) {
-    var a = Math.abs(n), s = a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + 'M' : a >= 1e4 ? (a / 1e3).toFixed(1) + 'K' : int(a);
+    var a = Math.abs(n), s = a >= 1e6 ? (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + 'M' : a >= 1e4 ? (a / 1e3).toFixed(a >= 1e5 ? 0 : 1) + 'K' : int(a);
     return (n < 0 ? '−' : sign && n > 0 ? '+' : '') + '$' + s;
   }
   function dur(s) {
@@ -89,9 +89,9 @@
   var cacheKey = function (wallet) { return 'pw:' + C.year + ':' + wallet; };
   function cacheGet(wallet) {
     if (readerTry) return null;
-    try { var v = JSON.parse(localStorage.getItem(cacheKey(wallet))); return v && v.v === 3 && Date.now() - v.at < 6 * 3600e3 ? v.W : null; } catch (_) { return null; }
+    try { var v = JSON.parse(localStorage.getItem(cacheKey(wallet))); return v && v.v === 4 && Date.now() - v.at < 6 * 3600e3 ? v.W : null; } catch (_) { return null; }
   }
-  function cacheSet(W) { if (readerTry) return; try { localStorage.setItem(cacheKey(W.wallet), JSON.stringify({ v: 3, at: Date.now(), W: W })); } catch (_) {} }
+  function cacheSet(W) { if (readerTry) return; try { localStorage.setItem(cacheKey(W.wallet), JSON.stringify({ v: 4, at: Date.now(), W: W })); } catch (_) {} }
 
   // One API call, retried a few times when Helius is busy.
   async function patient(path, token) {
@@ -193,8 +193,17 @@
       (await Promise.all([post({ mints: [], peaks: peaks.slice(0, 12) }), peaks.length > 12 ? post({ mints: [], peaks: peaks.slice(12) }) : null])).forEach(merge);
     }
 
-    progress({ count: scanned, stage: 'Wrapping it up' });
     var W = E.finalize(agg, tokens, { profile: profile, solUsd: solUsd, capped: capped });
+    // The biggest fumble, drawn: that coin's price from the day it was sold. Nice to have, so it
+    // gets four seconds at most; without it the card shows the numbers alone.
+    if (W.fumble && W.fumble.sale && W.fumble.sale.t && W.fumble.coin && !token.cancelled) {
+      progress({ count: scanned, stage: 'Finding the one that got away' });
+      var fm = W.fumble.coin.mint;
+      var fr = await Promise.race([post({ mints: [], series: { m: fm, t: W.fumble.sale.t } }), wait(4000)]);
+      var line = fr && fr.tokens && fr.tokens[fm] && fr.tokens[fm].series;
+      if (line && Array.isArray(line.pts) && line.pts.length > 2) W.fumble.series = line;
+    }
+    progress({ count: scanned, stage: 'Wrapping it up' });
     cacheSet(W);
     return W;
   }
@@ -250,13 +259,14 @@
     }
     return '<div class="cal" role="img" aria-label="Trades per day across the year">' + out + '</div>';
   }
+  // Profit and loss by month: bars up for green months, down (red) for red ones.
   function monthsHtml(W) {
     var m = W.pnl.months, max = Math.max.apply(null, m.map(Math.abs)) || 1, out = '';
     m.forEach(function (v, i) {
       var h = Math.max(2, Math.round(Math.abs(v) / max * 100)), delay = ';animation-delay:' + (1.0 + i * 0.07).toFixed(2) + 's';
       out += '<div class="m">' + (v >= 0 ? '<i style="height:' + (v ? h : 0) + '%' + delay + '"></i>' : '<i class="neg" style="height:' + h + '%' + delay + '"></i>') + '</div>';
     });
-    return '<div class="months ' + (W.pnl.sol >= 0 ? 'pos' : '') + '" role="img" aria-label="Profit and loss by month">' + out + '</div>' +
+    return '<div class="months pos" role="img" aria-label="Profit and loss by month">' + out + '</div>' +
       '<div class="month-labels" aria-hidden="true">' + 'JFMAMJJASOND'.split('').map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>';
   }
   function pipsHtml(rate) {
@@ -264,10 +274,75 @@
     for (var i = 0; i < 100; i++) out += '<i class="' + (i < w ? 'w' : '') + '" style="animation-delay:' + (0.8 + i * 0.014).toFixed(3) + 's"></i>';
     return '<div class="pips" aria-hidden="true">' + out + '</div>';
   }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // A price in dollars, readable at any size: $1.24, $0.0123, $0.00000451.
+  function price(n) {
+    if (!(n > 0)) return '$0';
+    if (n >= 1) return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    return '$' + n.toPrecision(3).replace(/0+$/, '').replace(/\.$/, '');
+  }
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var f1 = function (n) { return n.toFixed(1); };
+
+  // Profit as it built up over the year, one point a week: the line ends where the year ended.
+  function cumHtml(W) {
+    var v = W.pnl.weeks;
+    if (!Array.isArray(v) || v.length < 2) return monthsHtml(W);           // a wrap saved before this chart existed
+    var w = 400, h = 176, top = 26, bot = 24, n = v.length;
+    var hi = Math.max(0, Math.max.apply(null, v)), lo = Math.min(0, Math.min.apply(null, v));
+    if (hi === lo) hi = lo + 1;
+    var X = function (i) { return 6 + i / (n - 1) * (w - 12); };
+    var Y = function (x) { return top + (hi - x) / (hi - lo) * (h - top - bot); };
+    var line = 'M' + v.map(function (x, i) { return f1(X(i)) + ',' + f1(Y(x)); }).join('L'), zero = f1(Y(0));
+    var area = line + 'L' + f1(X(n - 1)) + ',' + zero + 'L' + f1(X(0)) + ',' + zero + 'Z';
+    // One marked point: the high of an up year, the low of a down year (not when it's the end).
+    var up = W.pnl.sol >= 0, mark = up ? W.pnl.peak : W.pnl.low, dots = '';
+    if (mark && mark.week < n - 1 && (up ? mark.sol > 0 : mark.sol < 0)) {
+      // The label sits beside the point: around a high (or a low) the line is below it (above it) on both sides.
+      var mx = X(mark.week), my = Y(mark.sol), right = mx < w * 0.55;
+      var day = new Date(Date.UTC(W.year, 0, 1 + mark.week * 7));
+      dots += '<circle class="pt hi" cx="' + f1(mx) + '" cy="' + f1(my) + '" r="6.5"/>' +
+        '<text class="pt-l" x="' + f1(mx + (right ? 13 : -13)) + '" y="' + f1(clamp(my + 5, 14, h - bot - 2)) + '" text-anchor="' + (right ? 'start' : 'end') + '">' +
+        (up ? 'Peak ' : 'Low ') + esc(sol(mark.sol, true)) + ', ' + MON[day.getUTCMonth()] + '</text>';
+    }
+    dots += '<circle class="pt end" cx="' + f1(X(n - 1)) + '" cy="' + f1(Y(v[n - 1])) + '" r="5"/>';
+    // Month names under the line, where each month starts.
+    var labels = '';
+    [0, 3, 6, 9].forEach(function (mo) {
+      var wk = (Date.UTC(W.year, mo, 1) - Date.UTC(W.year, 0, 1)) / 864e5 / 7;
+      if (wk <= n - 1.5) labels += '<text x="' + f1(clamp(X(wk), 14, w - 14)) + '" y="' + (h - 5) + '" text-anchor="' + (mo ? 'middle' : 'start') + '">' + MON[mo] + '</text>';
+    });
+    return '<svg class="cum ' + (up ? 'up' : 'down') + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Profit through the year, week by week">' +
+      '<path class="ar" d="' + area + '"/><line class="zero" x1="0" x2="' + w + '" y1="' + zero + '" y2="' + zero + '"/>' +
+      '<path class="ln" pathLength="1" d="' + line + '"/>' + dots + '<g class="ax">' + labels + '</g></svg>';
+  }
+
+  // The biggest fumble: the coin's price from the day you sold to now, your sale and the top marked.
+  function fumbleChart(F) {
+    var s = F.series, pts = s && Array.isArray(s.pts) ? s.pts.filter(function (p) { return p[1] > 0; }) : [];
+    if (pts.length < 3) return '';
+    var w = 400, h = 160, top = 28, bot = 22, n = pts.length, t0 = pts[0][0], t1 = pts[n - 1][0];
+    var hi = Math.max.apply(null, pts.map(function (p) { return p[1]; }));
+    if (!(t1 > t0) || !(hi > 0)) return '';
+    var X = function (t) { return 8 + (t - t0) / (t1 - t0) * (w - 16); };
+    var Y = function (p) { return top + (1 - p / hi) * (h - top - bot); };
+    var line = 'M' + pts.map(function (p) { return f1(X(p[0])) + ',' + f1(Y(p[1])); }).join('L'), base = f1(h - bot);
+    var area = line + 'L' + f1(X(t1)) + ',' + base + 'L' + f1(X(t0)) + ',' + base + 'Z';
+    var ti = 0; pts.forEach(function (p, i) { if (p[1] > pts[ti][1]) ti = i; });
+    var sx = X(t0), sy = Y(pts[0][1]), tx = X(pts[ti][0]), ty = Y(pts[ti][1]);
+    var sold = new Date(t0 * 1000);
+    return '<svg class="fum" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="The coin’s price after you sold, up to its top">' +
+      '<path class="ar" d="' + area + '"/><line class="zero" x1="0" x2="' + w + '" y1="' + base + '" y2="' + base + '"/>' +
+      '<path class="ln" pathLength="1" d="' + line + '"/>' +
+      (ti > 0 ? '<circle class="pt hi" cx="' + f1(tx) + '" cy="' + f1(ty) + '" r="7"/><text class="pt-l" x="' + f1(clamp(tx, 30, w - 30)) + '" y="' + f1(Math.max(14, ty - 13)) + '" text-anchor="middle">Top</text>' : '') +
+      '<circle class="pt sold" cx="' + f1(sx) + '" cy="' + f1(sy) + '" r="7"/><text class="pt-l" x="' + f1(sx + 14) + '" y="' + f1(clamp(sy - 12, 14, h - bot - 6)) + '">You sold</text>' +
+      '<g class="ax"><text x="4" y="' + (h - 5) + '">' + esc(MON[sold.getUTCMonth()] + ' ' + sold.getUTCDate()) + '</text><text x="' + (w - 4) + '" y="' + (h - 5) + '" text-anchor="end">Now</text></g></svg>';
+  }
 
   function buildSlides(W) {
     var S = [], T = W.totals, name = handle(W);
-    var add = function (bg, html, dark) { S.push({ bg: bg, html: html, dark: !!dark }); };
+    var add = function (bg, html, dark, extra) { S.push(Object.assign({ bg: bg, html: html, dark: !!dark }, extra || {})); };
     var foot = '<div class="s-foot"><span>' + esc(C.brand) + ' ' + W.year + '</span><span>' + esc(name) + '</span></div>';
 
     // 1. cover
@@ -293,7 +368,7 @@
     add('paper', '<p class="s-kicker">Your year, one square per day.</p><div style="margin-top:1.4rem">' + calendarHtml(W) + '</div><ul class="facts">' + facts + '</ul>' +
       '<div class="s-art">' + hoursHtml(W) + '</div><p class="s-sub" style="margin-top:1.1rem">' + (W.time.peakHour != null && (W.time.peakHour >= 22 || W.time.peakHour <= 4) ? 'Peak hours in the dead of night. Sleep is for people without bags.' : 'Darker squares mean more trades. The bars show when in the day you made them.') + '</p>' + foot);
 
-    // 4. profit and loss
+    // 4. profit and loss, with the year's line
     var up = W.pnl.sol >= 0;
     add(up ? 'mint' : 'red', '<p class="s-kicker">' + (up ? 'After all of it, you finished the year up.' : 'After all of it, you finished the year down.') + '</p>' +
       '<h2 class="s-big" data-fit data-count>' + sol(W.pnl.sol, true) + '</h2>' +
@@ -301,69 +376,107 @@
       (W.pnl.open ? '; the ' + plural(W.pnl.open, 'bag') + ' you still hold ' + (W.pnl.open === 1 ? 'doesn’t' : 'don’t') + ' count.' : '.') + '</p>' +
       '<ul class="facts">' + (W.pnl.bestDay ? '<li>Best day <b>' + dateLabel(W.pnl.bestDay.date) + ', ' + sol(W.pnl.bestDay.sol, true) + '</b></li>' : '') +
       (W.pnl.worstDay ? '<li>Worst day <b>' + dateLabel(W.pnl.worstDay.date) + ', ' + sol(W.pnl.worstDay.sol) + '</b></li>' : '') + '</ul>' +
-      '<div class="s-art s-push">' + monthsHtml(W) + '</div>' + foot, !up);
+      '<div class="s-art s-push">' + cumHtml(W) + '</div>' + foot, !up);
 
-    // 5. win rate
+    // 5. month by month
+    var traded = (W.pnl.monthTrades || []).filter(function (n) { return n > 0; }).length;
+    var green = W.pnl.months.filter(function (v, i) { return v > 0 && (!W.pnl.monthTrades || W.pnl.monthTrades[i] > 0); }).length;
+    if (traded >= 2 && Array.isArray(W.pnl.weeks)) {
+      var bm = W.pnl.bestMonth, wm = W.pnl.worstMonth, mf = '<li>Green months <b>' + int(green) + ' of ' + int(traded) + '</b></li>';
+      if (bm) mf += '<li>Best month <b>' + MON[bm.month] + ', ' + sol(bm.sol, true) + '</b></li>';
+      if (wm) mf += '<li>Worst month <b>' + MON[wm.month] + ', ' + sol(wm.sol) + '</b></li>';
+      add('paper', '<p class="s-kicker">' + (bm ? 'Your best month was' : 'Month by month, it was') + '</p>' +
+        '<h2 class="s-big" data-fit>' + (bm ? MONTHS[bm.month] : 'all red') + '</h2>' +
+        '<p class="s-sub">' + (bm ? '<b>' + sol(bm.sol, true) + '</b> in one month.' + (wm ? ' ' + MONTHS[wm.month] + ' took <b>' + sol(-wm.sol) + '</b> back.' : ' Not one month in the red.') :
+          'Not a single green month. Next year has to be better.') + '</p>' +
+        '<ul class="facts">' + mf + '</ul><div class="s-art s-push">' + monthsHtml(W) + '</div>' + foot);
+    }
+
+    // 6. win rate
     add('ink', '<p class="s-kicker">Your win rate</p><h2 class="s-big" data-fit data-count>' + Math.round(W.win.rate * 100) + '%</h2>' +
       '<p class="s-sub"><b>' + plural(W.win.wins, 'winner') + '</b> and <b>' + plural(W.win.losses, 'loser') + '</b> out of ' + plural(W.win.closed, 'finished coin') + '.</p>' +
       '<div class="s-art">' + pipsHtml(W.win.rate) + '</div>' + foot, true);
 
-    // 6. best trade
+    // 7. best trade
     if (W.best) add('yellow', '<p class="s-kicker">Your best trade</p>' + coinChip(W.best) + '<h2 class="s-big" data-fit data-count>' + sol(W.best.pnl, true) + '</h2>' +
       '<p class="s-sub"><b>' + sol(W.best.cost) + '</b> in' + (W.best.mult ? ', <b>' + (W.best.mult >= 10 ? Math.round(W.best.mult) : W.best.mult.toFixed(1)) + 'x</b> back' : '') +
       (W.best.hold ? ', held for ' + dur(W.best.hold) : '') + '. Frame this one.</p>' + BUB + foot);
 
-    // 7. worst trade
+    // 8. worst trade
     if (W.worst) add('red', '<p class="s-kicker">And your worst</p>' + coinChip(W.worst) + '<h2 class="s-big" data-fit data-count>' + sol(W.worst.pnl) + '</h2>' +
       '<p class="s-sub"><b>' + sol(W.worst.cost) + '</b> in, <b>' + sol(Math.max(0, W.worst.cost + W.worst.pnl)) + '</b> back.' +
       (W.worst.dead ? ' The coin is dead now.' : '') + ' We don’t have to talk about it.</p>' + BURST + foot, true);
 
-    // 8. rugs
+    // 9. the coins you lived in: where most of the SOL went
+    var vol = (W.top.volume || []).filter(function (c) { return c.vol > 0; });
+    if (vol.length >= 3 && T.volume > 0) {
+      var vmax = vol[0].vol, share = Math.min(100, Math.round(vol.reduce(function (a, c) { return a + c.vol; }, 0) / T.volume * 100));
+      add('mint', '<p class="s-kicker">The coins you lived in</p><h2 class="s-big" data-fit data-count>' + share + '%</h2>' +
+        '<p class="s-sub">of everything you traded went through just ' + (vol.length === 5 ? 'five' : vol.length === 4 ? 'four' : 'three') + ' coins.</p>' +
+        '<ol class="vols">' + vol.map(function (c, i) {
+          return '<li style="--w:' + Math.max(3, Math.round(c.vol / vmax * 100)) + '%;--i:' + i + '"><span class="vn">' + esc(coinName(c)) + '</span>' +
+            '<span class="vv">' + sol(c.vol) + '</span><i aria-hidden="true"></i><small class="' + (c.pnl < 0 ? 'neg' : '') + '">' + sol(c.pnl || 0, true) + ' net</small></li>';
+        }).join('') + '</ol>' + foot);
+    }
+
+    // 10. rugs
     var pops = ''; for (var r = 0; r < Math.min(W.rugs.count, 48); r++) pops += '<svg viewBox="0 0 30 30" aria-hidden="true" style="animation-delay:' + (1.2 + r * 0.04).toFixed(2) + 's"><use href="#i-pop"/></svg>';
     add('ink', '<p class="s-kicker">Bubbles that popped on you</p><h2 class="s-big" data-fit data-count>' + plural(W.rugs.count, 'rug') + '</h2>' +
       '<p class="s-sub">' + (W.rugs.count ? '<b>' + sol(W.rugs.sol) + '</b> gone. Each one took 80% or more off you and the coin is now worth under $15K.' : 'Not one. Either you’re careful or you’re the one doing the rugging.') + '</p>' +
       '<ul class="facts">' + W.rugs.worst.map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl) + '</b></li>'; }).join('') + '</ul>' +
       '<div class="s-art s-push"><div class="pops" style="color:var(--pink)">' + pops + '</div></div>' + foot, true);
 
-    // 9. left on the table
-    if (W.fumble) add('pink', '<p class="s-kicker">You left this much on the table</p><h2 class="s-big" data-fit data-count>' + usd(W.fumble.total) + '</h2>' +
-      '<p class="s-sub">That is what ' + (W.fumble.coins === 1 ? 'one coin' : int(W.fumble.coins) + ' coins') + ' you sold went on to be worth at the top, on top of what you got.</p>' +
-      '<ul class="facts"><li>Biggest fumble <b>' + esc(coinName(W.fumble.coin)) + '</b></li><li>You sold for <b>' + usd(W.fumble.soldUsd) + '</b></li><li>Worth at the top <b>' + usd(W.fumble.usd + W.fumble.soldUsd) + '</b></li></ul>' + BURST + foot);
+    // 11. left on the table, and the one that got away
+    if (W.fumble) {
+      var Fm = W.fumble, sale = Fm.sale || null, sym = Fm.coin.symbol ? '$' + Fm.coin.symbol : coinName(Fm.coin);
+      var atV = sale ? (sale.atMcap ? usd(sale.atMcap) : price(sale.at)) : null, topV = sale ? (sale.topMcap ? usd(sale.topMcap) : price(sale.top)) : null;
+      var chart = fumbleChart(Fm);
+      add('pink', '<p class="s-kicker">You left this much on the table</p><h2 class="s-big" data-fit data-count>' + usd(Fm.total) + '</h2>' +
+        '<p class="s-sub">' + (atV && topV ? 'The worst one: you sold <b>' + esc(sym) + '</b> at <b>' + atV + '</b>. It went to <b>' + topV + '</b>.' :
+          'Mostly on <b>' + esc(coinName(Fm.coin)) + '</b>.') + '</p>' +
+        (chart ? '<ul class="facts"><li>Coins you sold before the top <b>' + int(Fm.coins) + '</b></li></ul><div class="s-art s-push">' + chart + '</div>' :
+          '<ul class="facts"><li>Coins you sold before the top <b>' + int(Fm.coins) + '</b></li><li>You sold ' + esc(sym) + ' for <b>' + usd(Fm.soldUsd) + '</b></li><li>Worth at the top <b>' + usd(Fm.usd + Fm.soldUsd) + '</b></li></ul>' + BURST) + foot);
+    }
 
-    // 10. most aped
+    // 12. most aped
     if (W.aped) add('yellow', '<p class="s-kicker">The one you couldn’t leave alone</p>' + coinChip(W.aped) + '<h2 class="s-big" data-fit data-count>' + plural(W.aped.trades, 'trade') + '</h2>' +
       '<p class="s-sub">' + int(W.aped.buys) + ' buys and ' + int(W.aped.sells) + ' sells on one coin, for a net <b>' + sol(W.aped.pnl || 0, true) + '</b>.</p>' + BUB + foot);
 
-    // 11. hold time
+    // 13. hold time
     if (W.hold.median != null) {
       var hf = '';
+      if (W.hold.quick != null) hf += '<li>Gone in under 10 minutes <b>' + Math.round(W.hold.quick * 100) + '% of coins</b></li>';
       if (W.hold.fastest) hf += '<li>Fastest flip <b>' + dur(W.hold.fastest.hold) + ' on ' + esc(coinName(W.hold.fastest)) + '</b></li>';
       if (W.hold.longest) hf += '<li>Longest hold <b>' + dur(W.hold.longest.hold) + ' on ' + esc(coinName(W.hold.longest)) + '</b></li>';
       add('paper', '<p class="s-kicker">You usually held a coin for</p><h2 class="s-big" data-fit data-count>' + dur(W.hold.median) + '</h2>' +
         '<p class="s-sub">' + (W.hold.median < 600 ? 'Blink and you were out.' : W.hold.median < 86400 ? 'Long enough to hope. Not long enough to learn.' : 'Conviction, or just forgot the tab was open.') + '</p><ul class="facts">' + hf + '</ul>' + BUB + foot);
     }
 
-    // 12. dev record
+    // 14. dev record
     if (W.dev && W.dev.count) add('mint', '<p class="s-kicker">You also launched</p><h2 class="s-big" data-fit data-count>' + plural(W.dev.count, 'coin') + '</h2>' +
       '<ul class="facts"><li>Graduated <b>' + int(W.dev.graduated) + ' of ' + int(W.dev.count) + '</b></li>' +
       (W.dev.best && W.dev.best.peak ? '<li>Best peak <b>' + esc(W.dev.best.name || W.dev.best.symbol || 'your coin') + ' at ' + usd(W.dev.best.peak) + '</b></li>' : '') +
       '<li>Launched all-time <b>' + plural(W.dev.lifetime, 'coin') + '</b></li></ul>' + BUB + foot);
 
-    // 13. fees
+    // 15. fees
     add('ink', '<p class="s-kicker">You tipped the network</p><h2 class="s-big" data-fit data-count>' + sol(T.fees) + '</h2>' +
       '<p class="s-sub">In fees across <b>' + plural(T.tx, 'transaction') + '</b>' + (T.failed ? ', <b>' + int(T.failed) + '</b> of which failed and charged you anyway' : '') + '. Validators say thanks.</p>' + BUB + foot, true);
 
-    // 14. trader type
-    add('pink', '<p class="s-kicker">Which makes you</p><div class="pcard">' + icon(W.persona.id) + '<h3 data-fit>' + esc(W.persona.name) + '</h3><p>' + esc(W.persona.line) + '</p></div>' + foot);
-
-    // 15. share
-    add('yellow', '<p class="s-kicker">That was your ' + W.year + '.</p><canvas class="share-thumb" data-thumb width="1200" height="675" aria-label="Your share card"></canvas>' +
-      '<div class="s-links"><button class="btn" type="button" data-share>Share this card</button>' +
-      '<button class="btn ghost" type="button" data-battle>Battle a friend</button>' +
-      '<button class="btn ghost" type="button" data-rank>Add to leaderboard</button>' +
-      '<a class="btn ghost" href="https://solscan.io/account/' + esc(W.wallet) + '" target="_blank" rel="noopener">Solscan</a></div>' +
-      '<ul class="facts" style="margin-top:1.6rem">' + W.top.winners.slice(0, 3).map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl, true) + '</b></li>'; }).join('') +
-      W.top.losers.slice(0, 3).map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl) + '</b></li>'; }).join('') + '</ul>' + foot);
+    // 16. the end: who you are, the year in six numbers, and what to do next
+    var tile = function (k, v, cls, sub) {
+      return '<div class="st' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b data-fit>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
+    };
+    add('pink', '<p class="s-kicker">Your ' + W.year + ' makes you</p>' +
+      '<div class="who">' + icon(W.persona.id) + '<h2 class="s-big" data-fit>' + esc(W.persona.name) + '</h2></div>' +
+      '<p class="s-sub who-line">' + esc(W.persona.line) + '</p>' +
+      '<div class="stats">' + tile('Coins aped', int(T.coins)) + tile('Net', sol(W.pnl.sol, true), up ? 'up' : 'down') +
+        tile('Best trade', W.best ? sol(W.best.pnl, true) : 'none', '', W.best && W.best.symbol ? 'on $' + esc(W.best.symbol) : '') + tile('Rugs eaten', int(W.rugs.count)) +
+        tile('Win rate', Math.round(W.win.rate * 100) + '%') + tile('Fumbled', W.fumble ? usd(W.fumble.total) : '$0') + '</div>' +
+      '<p class="rank-line" data-rankline hidden></p>' +
+      '<div class="end-btns"><button class="btn post" type="button" data-post>Post on X</button>' +
+        '<button class="btn ghost" type="button" data-share>Share image</button><button class="btn ghost" type="button" data-battle>Battle a friend</button>' +
+        '<button class="btn ghost" type="button" data-again>Watch again</button><button class="btn ghost" type="button" data-another>Wrap another</button></div>' +
+      '<p class="end-note" data-endnote role="status"></p>' + foot, false, { end: true });
     return S;
   }
 
@@ -400,10 +513,11 @@
     });
   }
   function renderSlide(dir) {
+    if (st.userPaused) setPaused(false);                               // moving to a card means watching it: paused, it would freeze half-dealt
     var s = st.slides[st.i], old = host.lastElementChild, calm = reduceMotion;
     while (host.children.length > 1) host.firstElementChild.remove();
     var el = document.createElement('div');
-    el.className = 'slide bg-' + s.bg + (s.bg === 'pink' || s.bg === 'yellow' ? ' dots' : '') + (s.dark ? ' dark on-dark' : '') +
+    el.className = 'slide bg-' + s.bg + (s.bg === 'pink' || s.bg === 'yellow' ? ' dots' : '') + (s.dark ? ' dark on-dark' : '') + (s.end ? ' end' : '') +
       (calm ? '' : ' play ' + (!old ? 'first' : dir < 0 ? 'in-back' : 'in'));
     el.innerHTML = s.html;
     host.appendChild(el);
@@ -412,19 +526,24 @@
       else { old.classList.remove('play', 'in', 'in-back', 'first'); old.classList.add(dir < 0 ? 'out-back' : 'out'); setTimeout(function () { old.remove(); }, 520); }
     }
     frame.style.color = s.dark ? 'var(--paper)' : 'var(--ink)';
+    story.style.setProperty('--glow', GLOW[s.bg] || GLOW.pink);          // the backdrop takes the card's colour
     $$('i', bars).forEach(function (b, n) { b.firstChild.style.width = n < st.i ? '100%' : '0'; });
     fitText(el);
     if (!calm) countUp(el);
-    var thumb = $('[data-thumb]', el);
-    if (thumb) drawCard(thumb, st.W, 'x', true);
+    if (s.end) { prepShot(st.W); paintRank(st.W); }
     st.elapsed = 0; st.start = performance.now();
+    var last = st.i === st.slides.length - 1;
     $('#story-close').setAttribute('aria-label', 'Close, card ' + (st.i + 1) + ' of ' + st.slides.length);
+    $('#story .nav-btn.next').setAttribute('aria-label', last ? 'Finish' : 'Next card');
+    $('#story .nav-btn.next').classList.toggle('fin', last);
   }
+  var GLOW = { yellow: '#FFE14A', pink: '#FF6FB1', paper: '#FFD3E6', mint: '#19C29B', red: '#DE2530', ink: '#E9408C' };
   function setPaused(on) {
     st.userPaused = on;
     var btn = $('#story-pause'); btn.setAttribute('aria-pressed', String(on)); btn.setAttribute('aria-label', on ? 'Play' : 'Pause');
     frame.classList.toggle('paused', on || st.paused);
     st.start = performance.now();
+    if (!story.hidden) Sound.mode(on ? 'soft' : 'full');                 // paused: the music steps back
   }
   function tick(now) {
     if (!st.paused && !st.userPaused && st.i < st.slides.length - 1) {
@@ -436,9 +555,11 @@
     st.start = now;
     st.raf = requestAnimationFrame(tick);
   }
+  // Next on the last card closes the story: that's the end of the year.
   function go(d) {
     var n = st.i + d;
-    if (n < 0 || n >= st.slides.length) return;
+    if (n >= st.slides.length) { closeStory(); return; }
+    if (n < 0) return;
     st.i = n; renderSlide(d);
   }
   function openStory(W) {
@@ -448,15 +569,19 @@
     host.innerHTML = ''; setPaused(false);
     renderSlide(1);
     cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(tick);
+    Sound.mode('full'); Sound.music('wrap'); paintSound();
     $('#story-close').focus();
   }
   function closeStory() {
+    if (story.hidden) return;
     cancelAnimationFrame(st.raf); story.hidden = true; document.body.style.overflow = '';
-    if (st.lastFocus && st.lastFocus.focus) st.lastFocus.focus();
+    Sound.music(false);
+    if (st.lastFocus && st.lastFocus.focus && st.lastFocus.isConnected) st.lastFocus.focus();
   }
   var downAt = 0;
   frame.addEventListener('pointerdown', function (e) {
     downAt = performance.now();
+    if (!e.target.closest('[data-snd]')) Sound.unlock();               // the first tap lets the music start, if it was waiting for one
     if (e.target.closest('a,button')) return;
     st.paused = true; frame.classList.add('paused');
   });
@@ -465,9 +590,12 @@
   frame.addEventListener('click', function (e) {
     var t = e.target;
     if (t.closest('#story-pause')) { setPaused(!st.userPaused); return; }
+    if (t.closest('[data-post]')) { postOnX(st.W); return; }
     if (t.closest('[data-share]')) { openShare(st.W); return; }
     if (t.closest('[data-battle]')) { challenge(st.W); return; }
-    if (t.closest('[data-rank]')) { rankFromStory(t.closest('[data-rank]'), st.W); return; }
+    if (t.closest('[data-again]')) { st.i = 0; renderSlide(-1); return; }
+    if (t.closest('[data-another]')) { wrapAnother(); return; }
+    if (t.closest('[data-board]')) { closeStory(); location.hash = '#top'; return; }
     if (t.closest('a,button')) return;
     if (performance.now() - downAt > 350) return;                 // that was a hold, not a tap
     var box = frame.getBoundingClientRect();
@@ -579,6 +707,41 @@
     share.hidden = false; document.body.style.overflow = 'hidden'; redrawShare(); $('[data-close]', share).focus();
   }
   function openShare(W) { shareState.fight = null; shareState.W = W; st.paused = true; showShare('Share this card', shareText(W)); }
+
+  // Post on X from the last card. The picture is made as soon as that card shows, so it is ready
+  // the moment the button is pressed. Phones: the share sheet sends the picture and the words
+  // together (pick X there). Computers: the picture is copied, then the post opens with the words
+  // in it, ready to paste the picture into.
+  var endShot = { W: null, blob: null };
+  var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  function prepShot(W) {
+    if (endShot.W === W && endShot.blob) return;
+    endShot = { W: W, blob: null };
+    var cv = document.createElement('canvas');
+    drawCard(cv, W, 'x', true).then(function () {
+      cv.toBlob(function (b) { if (endShot.W === W) endShot.blob = b; }, 'image/png');
+    }).catch(function () {});
+  }
+  async function postOnX(W) {
+    var slide = host.lastElementChild, note = slide && $('[data-endnote]', slide);
+    var say = function (html) { if (note) note.innerHTML = html; };
+    var text = shareText(W), url = xIntent(text), blob = endShot.W === W ? endShot.blob : null;
+    if (blob && coarse && navigator.canShare && window.File) {
+      var file = new File([blob], 'pump-wrapped-' + W.year + '.png', { type: 'image/png' });
+      if (navigator.canShare({ files: [file], text: text })) {
+        try { await navigator.share({ files: [file], text: text }); say('Sent. Thanks for sharing.'); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; }      // closed the share sheet: nothing to do
+      }
+    }
+    var copied = false;
+    if (blob && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (_) {}
+    }
+    var win = window.open(url, '_blank');
+    if (win) { try { win.opener = null; } catch (_) {} }
+    if (!win) say('Your browser blocked the new tab. <a href="' + esc(url) + '" target="_blank" rel="noopener">Open the post</a>' + (copied ? ' and paste your card in.' : '.'));
+    else say(copied ? 'Your card is copied. Paste it into the post with Ctrl+V (⌘V on a Mac).' : 'Use Share image to save your card, then add it to the post.');
+  }
   function openFightShare(F) { shareState.fight = F; showShare('Share this fight', fightText(F)); }
   function closePanels() { share.hidden = true; st.paused = false; st.start = performance.now(); if (story.hidden) document.body.style.overflow = ''; }
   $$('[data-close]').forEach(function (b) { b.addEventListener('click', closePanels); });
@@ -608,15 +771,18 @@
   });
 
   /* ---------- sound: made in the browser, no audio files ---------- */
-  // An original loop (A minor, 150 BPM: four-on-the-floor kick, backbeat snare, hats, a plucked
-  // bass, and a square-wave arpeggio that joins the second time round) plus the fight's whooshes,
-  // hits, bells and stingers, all built from oscillators and noise with Web Audio. Browsers only
-  // allow sound after a click, so nothing plays until one; on or off is remembered.
+  // Two original loops built from oscillators and noise with Web Audio, no audio files:
+  //   fight: A minor, 150 BPM. Four-on-the-floor kick, backbeat snare, hats, a plucked bass, and a
+  //          square-wave arpeggio that joins the second time round.
+  //   wrap:  C major, 112 BPM, under the year's cards. A soft kick, claps, a bouncy bass and warm
+  //          chords; a shaker and a plucked arpeggio join the second time round, a bell tune the third.
+  // Plus the fight's whooshes, hits, bells and stingers. Browsers only allow sound after a click,
+  // so nothing plays until one; on or off is remembered.
   var Sound = (function () {
     var KEY = 'pw:sound', on = true;
     try { on = localStorage.getItem(KEY) !== 'off'; } catch (_) {}
-    var ctx = null, master, musicBus, musicTone, sfxBus, echo, noiseBuf, seq = null, stopping = null, want = false, level = 0.34;
-    var listeners = [], BPM = 150, STEP = 60 / BPM / 4;
+    var ctx = null, master, musicBus, musicTone, sfxBus, echo, noiseBuf, seq = null, stopping = null, want = null, soft = false;
+    var listeners = [];
     var changed = function () { listeners.forEach(function (fn) { try { fn(); } catch (_) {} }); };
 
     function init() {
@@ -629,10 +795,10 @@
       master = ctx.createGain(); master.gain.value = on ? 0.85 : 0;
       master.connect(comp); comp.connect(ctx.destination);
       musicTone = ctx.createBiquadFilter(); musicTone.type = 'lowpass'; musicTone.frequency.value = 16000;
-      musicBus = ctx.createGain(); musicBus.gain.value = level;
+      musicBus = ctx.createGain(); musicBus.gain.value = 0.0001;
       musicBus.connect(musicTone); musicTone.connect(master);
       sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master);
-      echo = ctx.createDelay(1); echo.delayTime.value = STEP * 3;            // a dotted-eighth echo on the lead
+      echo = ctx.createDelay(1); echo.delayTime.value = 0.3;              // a dotted-eighth echo on the leads, set per song
       var fb = ctx.createGain(), wet = ctx.createGain(); fb.gain.value = 0.28; wet.gain.value = 0.35;
       echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(musicBus);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -679,13 +845,35 @@
       s.connect(bq); bq.connect(g); g.connect(dest);
       s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.05);
     }
+    // a held chord note: two voices a few cents apart, slow in and out
+    function pad(f, t, dur, vol) {
+      var g = ctx.createGain(), bq = ctx.createBiquadFilter();
+      bq.type = 'lowpass'; bq.frequency.value = 1700;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.35);
+      g.gain.setValueAtTime(vol, t + dur - 0.3); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.25);
+      [-6, 6].forEach(function (c) {
+        var o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = c;
+        o.connect(bq); o.start(t); o.stop(t + dur + 0.3);
+      });
+      bq.connect(g); g.connect(musicBus);
+    }
+    function bell(f, t) {
+      tone('sine', f, 0, t, 0.9, 0.085, musicBus).connect(echo);
+      tone('sine', f * 2.76, 0, t, 0.16, 0.016, musicBus);
+      tone('triangle', f * 2, 0, t, 0.28, 0.012, musicBus);
+    }
+    function clap(t) {
+      hiss(t, 0.018, 0.3, musicBus, 'bandpass', 1150, 0, 0.9);
+      hiss(t + 0.011, 0.018, 0.26, musicBus, 'bandpass', 1150, 0, 0.9);
+      hiss(t + 0.022, 0.13, 0.28, musicBus, 'bandpass', 1250, 900, 0.8);
+    }
 
-    // the loop: Am - F - C - G, four bars of sixteen steps
-    var ROOT = [110, 87.31, 130.81, 98];
-    var ARP = [[440, 523.25, 659.25, 880], [349.23, 440, 523.25, 698.46], [523.25, 659.25, 783.99, 1046.5], [392, 493.88, 587.33, 783.99]];
-    var BASS = { 0: 1, 3: 1, 6: 2, 8: 1, 10: 1, 11: 2, 14: 1 };       // 1 = the root, 2 = an octave up
-    var ORDER = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 1, 2];
-    function playStep(step, t, loops) {
+    // fight: Am - F - C - G, four bars of sixteen steps
+    var F_ROOT = [110, 87.31, 130.81, 98];
+    var F_ARP = [[440, 523.25, 659.25, 880], [349.23, 440, 523.25, 698.46], [523.25, 659.25, 783.99, 1046.5], [392, 493.88, 587.33, 783.99]];
+    var F_BASS = { 0: 1, 3: 1, 6: 2, 8: 1, 10: 1, 11: 2, 14: 1 };       // 1 = the root, 2 = an octave up
+    var F_ORDER = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 1, 2];
+    function fightStep(step, t, loops, len) {
       var bar = step >> 4, s = step & 15;
       if (s % 4 === 0) tone('sine', 150, 45, t, 0.28, 0.9, musicBus);                                   // kick
       if (s === 4 || s === 12 || (bar === 3 && loops % 2 === 1 && s >= 13)) {                              // snare, and a fill every other time round
@@ -693,14 +881,52 @@
       }
       if (s % 2 === 0) hiss(t, 0.03, 0.08, musicBus, 'highpass', 7500);                                    // closed hat
       else if (s === 7 || s === 15) hiss(t, 0.11, 0.1, musicBus, 'highpass', 7000);                         // open hat
-      if (BASS[s]) tone('sawtooth', ROOT[bar] * BASS[s], 0, t, STEP * 1.6, 0.3, musicBus, ['lowpass', 900, 260]);
-      if (loops > 0 && (loops % 2 === 0 || s % 2 === 0)) tone('square', ARP[bar][ORDER[s]], 0, t, STEP * 0.9, 0.05, musicBus, ['lowpass', 3200]).connect(echo);
+      if (F_BASS[s]) tone('sawtooth', F_ROOT[bar] * F_BASS[s], 0, t, len * 1.6, 0.3, musicBus, ['lowpass', 900, 260]);
+      if (loops > 0 && (loops % 2 === 0 || s % 2 === 0)) tone('square', F_ARP[bar][F_ORDER[s]], 0, t, len * 0.9, 0.05, musicBus, ['lowpass', 3200]).connect(echo);
     }
+
+    // wrap: C - G - Am - F
+    var W_ROOT = [130.81, 98, 110, 87.31];
+    var W_PAD = [[261.63, 329.63, 392], [246.94, 293.66, 392], [261.63, 329.63, 440], [261.63, 349.23, 440]];
+    var W_ARP = [[523.25, 659.25, 783.99, 1046.5], [493.88, 587.33, 783.99, 987.77], [523.25, 659.25, 880, 1046.5], [523.25, 698.46, 880, 1046.5]];
+    var W_BASS = { 0: 1, 3: 1, 6: 2, 8: 1, 10: 1.5, 12: 2, 14: 1.5 };   // 1.5 = the fifth
+    var W_TUNE = [                                                      // [step, note] for each bar
+      [[0, 783.99], [3, 659.25], [4, 783.99], [6, 1046.5], [10, 987.77], [12, 880], [14, 783.99]],
+      [[0, 783.99], [6, 587.33], [8, 783.99], [10, 987.77], [12, 1174.66]],
+      [[0, 1046.5], [4, 987.77], [6, 880], [8, 659.25], [12, 880], [14, 1046.5]],
+      [[0, 880], [4, 783.99], [6, 698.46], [8, 659.25], [10, 587.33], [12, 523.25]]
+    ];
+    var W_ANSWER = [
+      [[0, 1318.51], [4, 1174.66], [6, 1046.5], [8, 783.99]],
+      [[0, 987.77], [4, 1174.66], [8, 987.77], [12, 783.99]],
+      [[0, 1046.5], [2, 1318.51], [6, 1046.5], [8, 880], [12, 659.25]],
+      [[0, 698.46], [2, 880], [4, 1046.5], [8, 880], [12, 783.99]]
+    ];
+    function wrapStep(step, t, loops, len) {
+      var bar = step >> 4, s = step & 15;
+      if (s === 0 || s === 8 || (s === 11 && bar % 2 === 1)) tone('sine', 125, 42, t, 0.24, 0.6, musicBus);        // soft kick
+      if (s === 4 || s === 12) clap(t);
+      if (loops > 0) hiss(t, 0.035, s % 2 ? 0.05 : 0.022, musicBus, 'highpass', 6500);                              // shaker
+      if (W_BASS[s]) {
+        tone('triangle', W_ROOT[bar] * W_BASS[s], 0, t, len * 1.7, 0.36, musicBus);
+        tone('square', W_ROOT[bar] * W_BASS[s], 0, t, len * 1.2, 0.025, musicBus, ['lowpass', 700]);
+      }
+      if (s === 0) W_PAD[bar].forEach(function (f) { pad(f, t, len * 16, 0.028); });
+      if (loops > 0 && s % 2 === 0) tone('triangle', W_ARP[bar][(s >> 1) % 4], 0, t, len * 1.4, 0.065, musicBus, ['lowpass', 3000]).connect(echo);
+      if (loops > 1) (loops % 2 ? W_ANSWER : W_TUNE)[bar].forEach(function (n) { if (n[0] === s) bell(n[1], t); });
+    }
+
+    // level: how loud; soft: how loud behind something else (the result of a fight, a paused card)
+    var SONGS = {
+      fight: { bpm: 150, steps: 64, play: fightStep, level: 0.34, soft: 0.2, tone: 16000, softTone: 1200 },
+      wrap: { bpm: 112, steps: 64, play: wrapStep, level: 0.24, soft: 0.12, tone: 9000, softTone: 1000 }
+    };
     function pump() {
       if (!seq || !running()) return;
+      var len = 60 / seq.song.bpm / 4;
       while (seq.next < ctx.currentTime + 0.12) {
-        playStep(seq.step, seq.next, seq.loops);
-        seq.next += STEP; seq.step = (seq.step + 1) % 64; if (!seq.step) seq.loops++;
+        seq.song.play(seq.step, seq.next, seq.loops, len);
+        seq.next += len; seq.step = (seq.step + 1) % seq.song.steps; if (!seq.step) seq.loops++;
       }
     }
     function ramp(param, to, secs) {
@@ -708,18 +934,29 @@
       param.cancelScheduledValues(now); param.setValueAtTime(Math.max(0.0001, param.value), now);
       param.linearRampToValueAtTime(to, now + secs);
     }
+    // The music's loudness and brightness for the song and the mode.
+    function level(secs) {
+      var song = SONGS[want] || SONGS.fight, now = ctx.currentTime, f = soft ? song.softTone : song.tone;
+      ramp(musicBus.gain, soft ? song.soft : song.level, secs);
+      musicTone.frequency.cancelScheduledValues(now); musicTone.frequency.setValueAtTime(musicTone.frequency.value, now);
+      musicTone.frequency.exponentialRampToValueAtTime(f, now + (soft ? 1.2 : Math.max(0.05, Math.min(secs, 0.3))));
+    }
     function startLoop() {
-      if (!live()) return;
+      if (!live() || !want) return;
+      var song = SONGS[want];
       if (stopping) { clearTimeout(stopping); stopping = null; }
-      ramp(musicBus.gain, level, 0.05);
+      if (seq && seq.song !== song) { clearInterval(seq.timer); seq = null; }    // a different song: switch straight over
+      level(0.05);
       if (seq) return;
-      seq = { step: 0, loops: 0, next: ctx.currentTime + 0.06, timer: setInterval(pump, 25) };
+      echo.delayTime.setValueAtTime(60 / song.bpm * 0.75, ctx.currentTime);
+      seq = { song: song, step: 0, loops: 0, next: ctx.currentTime + 0.06, timer: setInterval(pump, 25) };
       pump();
     }
     function stopLoop(fade) {
       if (!seq) return;
       if (stopping) clearTimeout(stopping);
-      var done = function () { stopping = null; if (seq) { clearInterval(seq.timer); seq = null; } };
+      var mine = seq;
+      var done = function () { stopping = null; if (seq === mine) { clearInterval(mine.timer); seq = null; } };
       if (fade && running()) { ramp(musicBus.gain, 0.0001, fade); stopping = setTimeout(done, fade * 1000 + 60); }
       else done();
     }
@@ -800,19 +1037,18 @@
         if (!on) stopLoop(0);
         changed();
       },
-      // the loop: on while a fight is on screen
-      music: function (yes) { want = !!yes; if (want) { unlock(); startLoop(); } else stopLoop(0.6); },
-      // 'fight' = full; 'after' = quieter and muffled, under the result
+      // Which loop plays: 'fight' on the battle page, 'wrap' under the cards, false for none.
+      music: function (name) {
+        want = name === true ? 'fight' : SONGS[name] ? name : null;
+        if (want) { unlock(); startLoop(); } else stopLoop(0.6);
+      },
+      // 'full', or 'soft' (quieter and muffled, behind something else). 'fight' and 'after' still work.
       mode: function (m) {
-        level = m === 'after' ? 0.2 : 0.34;
-        if (!ctx) return;
-        var now = ctx.currentTime;
-        musicTone.frequency.cancelScheduledValues(now); musicTone.frequency.setValueAtTime(musicTone.frequency.value, now);
-        musicTone.frequency.exponentialRampToValueAtTime(m === 'after' ? 1200 : 16000, now + (m === 'after' ? 1.2 : 0.3));
-        if (seq && !stopping) ramp(musicBus.gain, level, 0.8);
+        soft = m === 'soft' || m === 'after';
+        if (ctx && seq && !stopping) level(0.8);
       },
       sfx: sfx,
-      state: function () { return { on: on, want: want, playing: !!seq, stopping: !!stopping, ctx: ctx ? ctx.state : null, music: musicBus ? +musicBus.gain.value.toFixed(3) : null }; }
+      state: function () { return { on: on, want: want, song: seq ? (seq.song === SONGS.wrap ? 'wrap' : 'fight') : null, soft: soft, playing: !!seq, stopping: !!stopping, ctx: ctx ? ctx.state : null, music: musicBus ? +musicBus.gain.value.toFixed(3) : null }; }
     };
   })();
 
@@ -931,10 +1167,12 @@
   var CROWN = '<svg viewBox="0 0 64 44" aria-hidden="true"><path d="M5 40 9 11l13.5 14L32 4l9.5 21L55 11l4 29z" fill="#FFE14A" stroke="#1B1464" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="30" r="4.5" fill="#FF6FB1" stroke="#1B1464" stroke-width="3"/></svg>';
   var SPK_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   var SPK_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  // The sound buttons: with words on the battle page, an icon on the cards (data-snd="icon").
   function paintSound() {
     $$('[data-snd]').forEach(function (btn) {
-      var on = Sound.isOn(), ok = on && Sound.running();
-      btn.innerHTML = (on ? SPK_ON : SPK_OFF) + '<span>' + (!on ? 'Sound off' : ok ? 'Sound on' : 'Tap for sound') + '</span>';
+      var on = Sound.isOn(), ok = on && Sound.running(), words = !on ? 'Sound off' : ok ? 'Sound on' : 'Tap for sound';
+      btn.innerHTML = (on ? SPK_ON : SPK_OFF) + (btn.dataset.snd === 'icon' ? '' : '<span>' + words + '</span>');
+      if (btn.dataset.snd === 'icon') { btn.setAttribute('aria-label', words); btn.title = words; }
       btn.setAttribute('aria-pressed', ok ? 'true' : 'false');
       btn.classList.toggle('ask', on && !ok);
     });
@@ -993,7 +1231,7 @@
       '<button class="btn ghost" type="button" data-open="0">Open ' + esc(a) + '’s year</button>' +
       '<button class="btn ghost" type="button" data-open="1">Open ' + esc(b) + '’s year</button>' +
       '<button class="btn ghost" type="button" data-again>New fight</button></div>';
-    $$('[data-open]', board).forEach(function (btn) { btn.addEventListener('click', function () { Sound.music(false); openStory(btn.dataset.open === '0' ? A : B); }); });
+    $$('[data-open]', board).forEach(function (btn) { btn.addEventListener('click', function () { openStory(btn.dataset.open === '0' ? A : B); }); });
     $('[data-fight-share]', board).addEventListener('click', function () { openFightShare(F); });
     $('[data-rematch]', board).addEventListener('click', function () { showVersus(A, B); });
     $('[data-again]', board).addEventListener('click', function () { resetArena(); setUrl(''); $('#b1').focus(); });
@@ -1096,7 +1334,7 @@
       if (!stage.contains(document.activeElement)) board.focus({ preventScroll: true });
     };
 
-    Sound.music(true); Sound.mode('fight');
+    Sound.mode('fight'); Sound.music('fight');
     setHp([100, 100]);
     if (reduceMotion) { settle(false); return F; }
     fx.finish = function (quiet) { settle(!quiet, quiet); };
@@ -1147,7 +1385,7 @@
       if (tk.cancelled) return;
       if (A.wallet === B.wallet) { await hideLoader(false); showErr(err, 'same'); return; }
       await hideLoader(true);
-      showVersus(A, B); ping('fight');
+      showVersus(A, B); ping('fight'); autoRank(A); autoRank(B);
     } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code, who, who === 'Player one' ? one : two); }
   }
   // From the last card of a year: go to the battle page with that wallet as player one.
@@ -1224,22 +1462,26 @@
   }
 
   /* ---------- leaderboard ---------- */
-  // The board is read from /api/leaderboard; a wallet gets on it through /api/rank, where the
-  // server works its year out from the chain (never from numbers sent by the page).
+  // The board is read from /api/leaderboard. Every wallet wrapped here goes on it by itself
+  // (/api/rank, called after the cards open), and the server works its year out from the chain,
+  // never from numbers sent by the page.
   var LB = { cat: 'pnl', seq: 0 };
-  var LB_NAMES = { pnl: 'profit', best: 'biggest win', win: 'win rate', trades: 'most trades', rugs: 'most rugs eaten', fumble: 'left on the table', rekt: 'most rekt' };
+  var LB_NAMES = { pnl: 'best year', rekt: 'worst year', fumble: 'biggest fumble', best: 'biggest win', coins: 'most aped', win: 'win rate', trades: 'most trades', rugs: 'most rugs' };
   function lbValue(cat, v) {
     if (cat === 'win') return Math.round(v) + '%';
-    if (cat === 'trades' || cat === 'rugs') return int(v);
+    if (cat === 'trades' || cat === 'rugs' || cat === 'coins') return int(v);
     if (cat === 'fumble') return usd(v);
     return sol(v, true);
   }
   function lbDetail(cat, e) {
     var coin = function (c) { return c && c.s ? '$' + c.s : ''; };
+    if (cat === 'fumble' && e.fum && e.fum.s && e.fum.at && e.fum.top) return 'sold $' + e.fum.s + ' at ' + usd(e.fum.at) + ', it went to ' + usd(e.fum.top);
+    if (cat === 'fumble' && e.fum && e.fum.s) return 'mostly on $' + e.fum.s;
     if (cat === 'best' && coin(e.best)) return 'on ' + coin(e.best);
     if (cat === 'rekt' && coin(e.worst)) return 'worst: ' + coin(e.worst) + ', ' + sol(e.worst.v);
     if (cat === 'win') return 'over ' + plural(e.closed || 0, 'coin');
     if (cat === 'trades') return 'across ' + plural(e.coins || 0, 'coin');
+    if (cat === 'coins') return plural(e.trades || 0, 'trade');
     return e.p || '';
   }
   async function loadBoard(cat, fresh) {
@@ -1251,7 +1493,7 @@
     try { r = await api('/api/leaderboard?by=' + cat + (fresh ? '&t=' + Date.now() : '')); }
     catch (e) { if (my === LB.seq) list.innerHTML = '<li class="lb-empty">' + esc(MESSAGES[e.code] || MESSAGES.store_error) + '</li>'; return; }
     if (my !== LB.seq) return;
-    if (!r.rows.length) { list.innerHTML = '<li class="lb-empty">Nobody on this one yet. Put the first wallet on it below.</li>'; return; }
+    if (!r.rows.length) { list.innerHTML = '<li class="lb-empty">Nobody on this one yet. Wrap a year and it lands here.</li>'; return; }
     list.innerHTML = r.rows.map(function (e) {
       var name = e.u ? '@' + e.u : short(e.w), letter = (e.u || e.w || '?').slice(0, 1).toUpperCase();
       var ava = '<span class="ava"><span>' + esc(letter) + '</span>' + (e.a && /^https:\/\//.test(e.a) ? '<img src="' + esc(e.a) + '" alt="" referrerpolicy="no-referrer" loading="lazy">' : '') + '</span>';
@@ -1262,19 +1504,41 @@
     }).join('');
     note.textContent = (cat === 'win' ? 'Wallets with ' + r.winMin + ' or more finished coins. ' : '') + plural(r.count, 'wallet') + ' on this list.';
   }
-  // "In at #3 for profit, and #12 for biggest win."
-  function rankLine(ranks) {
-    var best = Object.keys(ranks || {}).filter(function (k) { return ranks[k]; }).sort(function (a, b) { return ranks[a] - ranks[b]; }).slice(0, 2);
-    if (!best.length) return 'On the board.';
-    return 'In at #' + ranks[best[0]] + ' for ' + LB_NAMES[best[0]] + (best[1] ? ', and #' + ranks[best[1]] + ' for ' + LB_NAMES[best[1]] : '') + '.';
+  // "In at #3 of 1,204 for best year, and #12 for biggest win."
+  function rankLine(ranks, counts) {
+    var best = Object.keys(ranks || {}).filter(function (k) { return ranks[k] && LB_NAMES[k]; }).sort(function (a, b) { return ranks[a] - ranks[b]; }).slice(0, 2);
+    if (!best.length) return 'On the leaderboard.';
+    var of = counts && counts[best[0]] > 1 ? ' of ' + int(counts[best[0]]) : '';
+    return 'In at #' + ranks[best[0]] + of + ' for ' + LB_NAMES[best[0]] + (best[1] ? ', and #' + ranks[best[1]] + ' for ' + LB_NAMES[best[1]] : '') + '.';
   }
   function rankWallet(user) {
     return api('/api/rank', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: user }) });
+  }
+  // Every wrapped wallet goes on the board by itself, once the site says the board is on.
+  function autoRank(W) {
+    if (!W || !W.wallet || W.rank) return;
+    siteConfig.then(function (c) {
+      if (!c || !c.leaderboard || c.paused || W.rank) return;
+      W.rank = { state: 'busy' }; paintRank(W);
+      rankWallet(W.wallet).then(function (j) { W.rank = { state: 'done', ranks: j.ranks || {}, counts: j.counts || {} }; },
+        function (e) { W.rank = { state: 'error', code: e.code }; }).then(function () { paintRank(W); });
+    });
+  }
+  // The line on the last card that says where the wallet landed.
+  function paintRank(W) {
+    var slide = host.lastElementChild, el = !story.hidden && st.W === W && slide ? $('[data-rankline]', slide) : null;
+    if (!el) return;
+    var r = W.rank;
+    if (!r || r.state === 'error') { el.hidden = true; return; }
+    el.hidden = false;
+    if (r.state === 'busy') { el.textContent = 'Putting you on the leaderboard…'; return; }
+    el.innerHTML = esc(rankLine(r.ranks, r.counts)) + ' <button type="button" class="lnk" data-board>See the board</button>';
   }
   $$('.lb-cats [data-cat]').forEach(function (b) { b.addEventListener('click', function () { loadBoard(b.dataset.cat); }); });
   $('#lb-list').addEventListener('click', function (e) {
     var b = e.target.closest('[data-wrap]');
     if (!b) return;
+    Sound.unlock();
     $('#user').value = b.dataset.wrap; location.hash = '#year'; run(b.dataset.wrap);
   });
   $('#lb-form').addEventListener('submit', async function (e) {
@@ -1285,26 +1549,12 @@
     btn.disabled = true; btn.textContent = 'Reading the chain…';
     try {
       var j = await rankWallet(v);
-      ok.textContent = (j.entry.u ? '@' + j.entry.u : short(j.entry.w)) + ': ' + rankLine(j.ranks) + (j.fresh ? '' : ' (checked in the last six hours)');
+      ok.textContent = (j.entry.u ? '@' + j.entry.u : short(j.entry.w)) + ': ' + rankLine(j.ranks, j.counts) + (j.fresh ? '' : ' (checked in the last six hours)');
       ok.hidden = false;
       loadBoard(LB.cat, true);
     } catch (ex) { showErr(err, ex.code, null, v); }
     finally { btn.disabled = false; btn.textContent = 'Rank it'; }
   });
-  // From the last card of a year.
-  async function rankFromStory(btn, W) {
-    if (btn.disabled) return;
-    btn.disabled = true; btn.textContent = 'Checking…';
-    try {
-      var j = await rankWallet(playerId(W)), r = j.ranks || {};
-      var top = Object.keys(r).filter(function (k) { return r[k]; }).sort(function (a, b) { return r[a] - r[b]; })[0];
-      btn.textContent = top ? '#' + r[top] + ' for ' + LB_NAMES[top] : 'On the board';
-      btn.title = rankLine(r);
-    } catch (e) {
-      btn.disabled = false;
-      btn.textContent = e.code === 'hidden' ? 'Not allowed' : e.code === 'slow_down' ? 'Try later' : e.code === 'too_big' ? 'Too big to rank' : 'Try again';
-    }
-  }
   // Counts finished wraps and fights for the dev page. Nothing about the wallet is sent.
   function ping(t) {
     try { var u = API + '/api/event?t=' + t; if (navigator.sendBeacon) navigator.sendBeacon(u, ''); else fetch(u, { method: 'POST', keepalive: true }).catch(function () {}); } catch (_) {}
@@ -1324,7 +1574,7 @@
     if (view === 'top') loadBoard(LB.cat);
     if (view !== 'battle' && /[?&]a=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (_) {} }
     if (view === 'battle') { var ar = $('#view-battle'); ar.classList.remove('enter'); void ar.offsetWidth; ar.classList.add('enter'); }
-    else { if (fx.finish) fx.finish(true); Sound.music(false); }    // leaving mid-fight ends it, quietly: the music stays on the battle page
+    else { if (fx.finish) fx.finish(true); if (story.hidden) Sound.music(false); }   // leaving mid-fight ends it, quietly: the fight music stays on the battle page
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
@@ -1353,20 +1603,27 @@
       var W = await getWrap(input, onProgress, tk);
       if (tk.cancelled) return;
       await hideLoader(true);
-      openStory(W); ping('wrap');
+      openStory(W); ping('wrap'); autoRank(W);
     } catch (e) {
       await hideLoader(false);
       if (e.code !== 'cancelled') { showErr(err, e.code, null, input); err.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }
     }
   }
-  $('#wrap-form').addEventListener('submit', function (e) { e.preventDefault(); run($('#user').value); });
+  $('#wrap-form').addEventListener('submit', function (e) { e.preventDefault(); Sound.unlock(); run($('#user').value); });
+  // From the last card: back to the box, empty, ready for the next wallet.
+  function wrapAnother() {
+    closeStory();
+    var input = $('#user'); input.value = ''; $('#form-err').hidden = true;
+    if (location.hash && location.hash !== '#year') location.hash = '#year';
+    input.focus(); input.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
 
   $('#battle-form').addEventListener('submit', function (e) { e.preventDefault(); Sound.unlock(); fight($('#b1').value, $('#b2').value); });
 
   // The pack opens the year for whatever is typed in; with nothing typed it points at the box.
   $('#pack-btn').addEventListener('click', function () {
     var input = $('#user'), v = input.value.trim();
-    if (v) { run(v); return; }
+    if (v) { Sound.unlock(); run(v); return; }
     var field = input.closest('.field');
     field.classList.remove('nudge'); void field.offsetWidth; field.classList.add('nudge');
     input.focus();
@@ -1396,9 +1653,9 @@
   }
   applyCoin(C.coin && C.coin.ca, C.coin && C.coin.symbol);
   setLink('#x-link', C.xUrl);
-  (async function () {
+  var siteConfig = (async function () {
     var c;
-    try { c = await api('/api/config'); } catch (_) { return; }
+    try { c = await api('/api/config'); } catch (_) { return null; }
     if (c.coin && c.coin.ca) applyCoin(c.coin.ca, c.coin.symbol);
     if (c.links) { setLink('#x-link', c.links.x); setLink('#tg-link', c.links.telegram); }
     if (c.paused) showBanner('Wrapping is paused for a little while. Saved wraps and shared fights still open.');
@@ -1406,6 +1663,7 @@
     document.body.classList.toggle('lb-on', !!c.leaderboard);
     $('#top-link').hidden = !c.leaderboard;
     if (!c.leaderboard && location.hash === '#top') location.hash = '#year';
+    return c;
   })();
   // Crimped top and bottom edge on the pack, like a foil wrapper.
   (function () {

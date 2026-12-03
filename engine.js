@@ -181,7 +181,7 @@
     var m = p.meta || {};
     return { mint: p.mint, name: m.name || null, symbol: m.symbol || null, image: m.image || null,
       pnl: p.pnl, cost: p.cost, got: p.got, trades: p.buys + p.sells, buys: p.buys, sells: p.sells,
-      mult: p.cost > 0 ? (p.cost + p.pnl) / p.cost : null, hold: p.hold || null, dead: !!p.dead,
+      mult: p.cost > 0 ? (p.cost + p.pnl) / p.cost : null, hold: p.hold || null, dead: !!p.dead, vol: p.spent + p.got,
       mcap: m.mcap == null ? null : m.mcap, first: p.first, last: p.last };
   }
 
@@ -249,17 +249,36 @@
     agg.positions.forEach(function (p) {
       var m = p.meta; if (!m || !Array.isArray(m.peaks) || !p.log.length) return;
       var byTime = {}; m.peaks.forEach(function (r) { byTime[r[0]] = r; });
-      var usd = 0, soldUsd = 0, pumpCoin = /pump$/.test(p.mint);
+      var usd = 0, soldUsd = 0, pumpCoin = /pump$/.test(p.mint), big = null;
       p.log.forEach(function (s) {
         var r = byTime[s[0]]; if (!r || !(r[1] > 0) || !(r[2] > r[1])) return;
         if (pumpCoin && s[1] > 1e8) return;       // a tenth of the supply in one sale: a pool move or a bad amount, not a trade
-        usd += s[1] * (r[2] - r[1]); soldUsd += s[1] * r[1];
+        var left = s[1] * (r[2] - r[1]);
+        usd += left; soldUsd += s[1] * r[1];
+        if (!big || left > big.left) big = { t: s[0], at: r[1], top: r[2], left: left };
       });
       if (!(usd > 0)) return;
       fumbleTotal += usd; fumbleCoins++;
-      if (!fumble || usd > fumble.usd) fumble = { coin: ref(p), usd: usd, soldUsd: soldUsd };
+      if (!fumble || usd > fumble.usd) {
+        // Market cap = price x supply: a pump.fun coin has a billion; otherwise today's cap over today's price.
+        var supply = pumpCoin ? 1e9 : (m.mcap > 0 && m.price > 0 ? m.mcap / m.price : null);
+        fumble = { coin: ref(p), usd: usd, soldUsd: soldUsd,
+          sale: { t: big.t, at: big.at, top: big.top, atMcap: supply ? big.at * supply : null, topMcap: supply ? big.top * supply : null } };
+      }
     });
     if (fumble) { fumble.total = fumbleTotal; fumble.coins = fumbleCoins; }
+
+    // Profit as it built up over the year, week by week, up to now.
+    var daysSoFar = Math.max(1, Math.min(agg.nDays, when(now, year, agg.nDays).day + 1));      // today, in the same local days as the trades
+    var weeks = [], cum = 0;
+    for (var d = 0; d < daysSoFar; d++) {
+      cum += dayPnl[d] || 0;
+      if (d % 7 === 6 || d === daysSoFar - 1) weeks.push(Math.round(cum * 1000) / 1000);
+    }
+    var peakW = 0, lowW = 0;
+    weeks.forEach(function (v, i) { if (v > weeks[peakW]) peakW = i; if (v < weeks[lowW]) lowW = i; });
+    var monthVals = months.map(function (m) { return m.realized; }), bm = -1, wm = -1;
+    monthVals.forEach(function (v, i) { if (v > 0 && (bm < 0 || v > monthVals[bm])) bm = i; if (v < 0 && (wm < 0 || v < monthVals[wm])) wm = i; });
 
     // Calendar facts.
     var active = 0, streak = 0, run = 0, busiest = -1, bestDay = -1, worstDay = -1;
@@ -299,7 +318,9 @@
       totals: { tx: T.tx, trades: trades, buys: T.buys, sells: T.sells, coins: all.length, activeDays: active,
         volume: T.spent + T.got, spent: T.spent, got: T.got, fees: T.fees, failed: T.failed, skipped: T.skipped, stable: T.stable || 0, swaps: T.swaps || 0 },
       pnl: { sol: total, usd: solUsd ? total * solUsd : null,
-        months: months.map(function (m) { return m.realized; }), monthTrades: months.map(function (m) { return m.trades; }),
+        months: monthVals, monthTrades: months.map(function (m) { return m.trades; }),
+        weeks: weeks, peak: weeks.length ? { week: peakW, sol: weeks[peakW] } : null, low: weeks.length ? { week: lowW, sol: weeks[lowW] } : null,
+        bestMonth: bm < 0 ? null : { month: bm, sol: monthVals[bm] }, worstMonth: wm < 0 ? null : { month: wm, sol: monthVals[wm] },
         bestDay: bestDay < 0 ? null : { date: dateOf(year, bestDay), sol: dayPnl[bestDay] },
         worstDay: worstDay < 0 ? null : { date: dateOf(year, worstDay), sol: dayPnl[worstDay] },
         open: openLive },
@@ -307,12 +328,15 @@
       best: ref(best), worst: ref(worst), aped: ref(aped),
       rugs: { count: rugs.length, sol: rugSol, worst: rugs.sort(function (a, b) { return a.pnl - b.pnl; }).slice(0, 3).map(ref) },
       fumble: fumble,
-      hold: { median: medianHold, fastest: ref(holdSorted[0]), longest: ref(holdSorted[holdSorted.length - 1]) },
+      hold: { median: medianHold, fastest: ref(holdSorted[0]), longest: ref(holdSorted[holdSorted.length - 1]),
+        quick: holds.length ? holds.filter(function (h) { return h < 600; }).length / holds.length : null },
       time: { calendar: agg.calendar, busiest: busiest < 0 ? null : { date: dateOf(year, busiest), n: agg.calendar[busiest] },
         streak: streak, peakHour: peakHour < 0 ? null : peakHour, hours: agg.hours },
       dev: dev,
       top: { winners: sorted.filter(function (p) { return p.pnl > 0; }).slice(0, 5).map(ref),
-        losers: sorted.filter(function (p) { return p.pnl < 0; }).slice(-5).reverse().map(ref) },
+        losers: sorted.filter(function (p) { return p.pnl < 0; }).slice(-5).reverse().map(ref),
+        // the coins you lived in: most SOL through them
+        volume: agg.positions.filter(function (p) { return p.buys + p.sells > 0; }).sort(function (a, b) { return (b.spent + b.got) - (a.spent + a.got); }).slice(0, 5).map(ref) },
       persona: pickPersona({ trades: trades, launched: dev ? dev.count : 0, closed: closed.length, heldToZero: heldToZero, winRate: winRate, medianHold: medianHold }),
       notes: { capped: !!extra.capped, coinsPriced: known, coinsTotal: agg.positions.length }
     };
