@@ -15,7 +15,7 @@ const settings = require('../lib/settings');
 const stats = require('../lib/stats');
 const board = require('../lib/board');
 const dex = require('../lib/dex');
-const { cleanKey, keyShape, checkKey, checkFast } = require('../lib/helius');
+const { cleanKey, keyShape, heliusKeys, checkKey, checkFast, checkKeys } = require('../lib/helius');
 
 const MAX_TRIES = 8, LOCK_S = 900;
 const tries = new Map();                  // without a database: wrong tries per address, in this server copy only
@@ -47,12 +47,13 @@ async function gate(req) {
 }
 
 async function overview() {
-  const key = cleanKey(process.env.HELIUS_API_KEY);
+  const keys = heliusKeys(), key = keys[0] || '';
   const out = {
     settings: await settings.get(true),
     setup: {
       store: store.ready(),
       helius: !!key, heliusKeyLooks: key ? keyShape(key) : 'missing',
+      heliusMain: !!cleanKey(process.env.HELIUS_API_KEY), heliusBackups: Math.max(0, keys.length - 1),
       allowedOrigins: String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
       year: Number(process.env.WRAPPED_YEAR) || 2026,
     },
@@ -101,13 +102,14 @@ module.exports = async function handler(req, res) {
       return send(res, 200, { board: await board.overview() });
     }
     if (body.action === 'check') {
-      const key = cleanKey(process.env.HELIUS_API_KEY);
+      const keys = heliusKeys(), key = keys[0];
       const out = { store: store.ready() ? 'not checked' : 'not connected' };
       if (store.ready()) { try { out.store = (await store.cmd('PING')) === 'PONG' ? 'works' : 'odd answer'; } catch (e) { out.store = String(e.message || e); } }
       if (key) {
         out.heliusSays = await checkKey(key).catch(() => null);
         out.fastReading = await checkFast(key).catch(() => 'no answer');
         out.fastReadingOut = await checkFast(key, 'out').catch(() => 'no answer');
+        if (keys.length > 1) out.backups = (await checkKeys(keys.slice(1)).catch(() => [])).map((b, i) => ({ key: 'backup ' + (i + 1), looks: b.looks, works: b.works, fastReading: b.fastReading }));
       } else out.heliusSays = 'no HELIUS_API_KEY';
       return send(res, 200, out);
     }

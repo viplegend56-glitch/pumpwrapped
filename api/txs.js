@@ -5,7 +5,7 @@
 // request runs long enough to hit a serverless time limit.
 
 const { send, cors, WALLET_RE } = require('../lib/http');
-const { fetchPage, reduceTx, cleanKey } = require('../lib/helius');
+const { fetchPage, reduceTx, heliusKeys } = require('../lib/helius');
 const settings = require('../lib/settings');
 const stats = require('../lib/stats');
 
@@ -21,8 +21,8 @@ module.exports = async function handler(req, res) {
   const before = q.before ? String(q.before) : '';
   if (!WALLET_RE.test(wallet) || (before && !SIG_RE.test(before))) return send(res, 400, { error: 'bad_input' });
 
-  const key = cleanKey(process.env.HELIUS_API_KEY);
-  if (!key) return send(res, 500, { error: 'no_helius_key' });
+  const keys = heliusKeys();                                                    // the main key, then any backups
+  if (!keys.length) return send(res, 500, { error: 'no_helius_key' });
   if ((await settings.get()).paused) return send(res, 503, { error: 'paused' });   // switched off from the dev page
 
   const start = Math.floor(Date.UTC(YEAR, 0, 1) / 1000);
@@ -34,7 +34,7 @@ module.exports = async function handler(req, res) {
   let done = false, calls = 0;
 
   for (let i = 0; i < PAGES && Date.now() - t0 < BUDGET_MS; i++) {
-    const page = await fetchPage(wallet, { before: cursor, start, end, key });
+    const page = await fetchPage(wallet, { before: cursor, start, end, key: keys });
     calls++;
     if (page.error) {
       if (!items.length && !scanned) return send(res, page.error === 'helius_busy' ? 429 : 502, { error: page.error, detail: page.detail });

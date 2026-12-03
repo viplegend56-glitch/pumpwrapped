@@ -217,7 +217,8 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:rgba(27,
       item('ok', 'Password', 'Signed in with <code>ADMIN_PASSWORD</code>.') +
       item(setup.store ? 'ok' : 'no', 'Database', setup.store ? 'Connected. Settings, counters and the leaderboard are on.' :
         'Not connected. In Vercel open <b>Integrations</b>, then <b>Browse Marketplace</b>, then <b>Upstash</b>, and <b>Install</b> it: pick Redis and the free plan, then <b>Create</b>. Then <b>Connect Project</b>, choose this project, and redeploy. Until then the leaderboard is off and nothing here can be saved.') +
-      item(setup.helius ? (setup.heliusKeyLooks === 'ok' ? 'ok' : 'maybe') : 'no', 'Helius key', setup.helius ? (setup.heliusKeyLooks === 'ok' ? '<code>HELIUS_API_KEY</code> is set.' : '<code>HELIUS_API_KEY</code> is set but doesn’t look like a Helius key. Run the checks below.') : '<code>HELIUS_API_KEY</code> is missing, so no wallet can be read.') +
+      item(setup.helius ? (setup.heliusKeyLooks === 'ok' ? 'ok' : 'maybe') : 'no', 'Helius key', setup.helius ? ((setup.heliusMain === false ? 'Only backup keys are set (no <code>HELIUS_API_KEY</code>). They still work.' : setup.heliusKeyLooks === 'ok' ? '<code>HELIUS_API_KEY</code> is set.' : '<code>HELIUS_API_KEY</code> is set but doesn’t look like a Helius key. Run the checks below.') +
+        (setup.heliusBackups ? ' Backups: ' + setup.heliusBackups + ' (used when a key runs out of credits or is turned away).' : '')) : '<code>HELIUS_API_KEY</code> is missing, so no wallet can be read.') +
       item(setup.allowedOrigins && setup.allowedOrigins.length ? 'ok' : 'maybe', 'Only your site may use the server',
         setup.allowedOrigins && setup.allowedOrigins.length ? 'Allowed: ' + setup.allowedOrigins.map(esc).join(', ') + '.' :
         'Not limited yet: any website can make your server spend Helius credits. Add <code>ALLOWED_ORIGINS</code> in Vercel with <code>https://pumpwrapped.site,https://www.pumpwrapped.site</code>, then redeploy.');
@@ -311,6 +312,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:rgba(27,
       else lines.push('Helius: ' + r.heliusSays);
       if (r.fastReading) lines.push('Fast reading: ' + r.fastReading);
       if (r.fastReadingOut) lines.push('Spam filter: ' + r.fastReadingOut);
+      (r.backups || []).forEach(function (b) { lines.push('Helius ' + b.key + ': ' + (b.works ? 'works' : 'doesn’t work') + (b.looks === 'ok' ? '' : ' (doesn’t look like a Helius key)') + ', fast reading: ' + b.fastReading); });
       out.textContent = lines.join('\n');
     } catch (err) { out.textContent = err.message; }
     out.hidden = false; btn.disabled = false; btn.textContent = 'Run the checks';

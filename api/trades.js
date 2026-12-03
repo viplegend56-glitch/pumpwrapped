@@ -7,7 +7,7 @@
 // browser then reads the wallet through /api/txs instead.
 
 const { send, cors, WALLET_RE } = require('../lib/http');
-const { fetchTrades, cleanKey } = require('../lib/helius');
+const { fetchTrades, heliusKeys } = require('../lib/helius');
 const settings = require('../lib/settings');
 const stats = require('../lib/stats');
 
@@ -27,11 +27,11 @@ module.exports = async function handler(req, res) {
   const mode = q.mode === 'all' || q.mode === 'out' ? q.mode : 'moves';
   if (!WALLET_RE.test(wallet) || (token && !TOKEN_RE.test(token)) || !(to > from)) return send(res, 400, { error: 'bad_input' });
 
-  const key = cleanKey(process.env.HELIUS_API_KEY);
-  if (!key) return send(res, 500, { error: 'no_helius_key' });
+  const keys = heliusKeys();                                                    // the main key, then any backups
+  if (!keys.length) return send(res, 500, { error: 'no_helius_key' });
   if ((await settings.get()).paused) return send(res, 503, { error: 'paused' });   // switched off from the dev page
 
-  const page = await fetchTrades(wallet, { from, to, token, key, limit: PER_CALL, mode });
+  const page = await fetchTrades(wallet, { from, to, token, key: keys, limit: PER_CALL, mode });
   if (page.unavailable) return send(res, 501, { error: 'trades_unavailable', detail: page.detail });
   if (page.error) return send(res, page.error === 'helius_busy' ? 429 : 502, { error: page.error, detail: page.detail });
   await stats.bump('credits', stats.tradeCredits(page.scanned));
