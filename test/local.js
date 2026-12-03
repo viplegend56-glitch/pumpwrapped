@@ -11,12 +11,13 @@ const path = require('path');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = path.join(__dirname, '..');
-const ROUTES = { '/api/profile': require('../api/profile'), '/api/txs': require('../api/txs'), '/api/tokens': require('../api/tokens'), '/api/health': require('../api/health'), '/api/trades': require('../api/trades'), '/api/sol': require('../api/sol') };
+const ROUTES = { '/api/profile': require('../api/profile'), '/api/txs': require('../api/txs'), '/api/tokens': require('../api/tokens'), '/api/health': require('../api/health'), '/api/trades': require('../api/trades'), '/api/sol': require('../api/sol'),
+  '/api/config': require('../api/config'), '/api/leaderboard': require('../api/leaderboard'), '/api/rank': require('../api/rank'), '/api/admin': require('../api/admin'), '/api/event': require('../api/event') };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
   '.woff': 'font/woff', '.woff2': 'font/woff2' };
 // Only the page and its assets are served; the server code and settings files are not.
-const PAGE_FILES = new Set(['index.html', 'app.js', 'engine.js']);
+const PAGE_FILES = new Set(['index.html', 'app.js', 'engine.js', 'reader.js', 'admin.html']);
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -37,7 +38,7 @@ http.createServer(async (req, res) => {
     catch (err) { console.error(err); if (!res.headersSent) { res.statusCode = 500; res.end('{"error":"server"}'); } }
     return;
   }
-  const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+  const name = url.pathname === '/' ? 'index.html' : url.pathname === '/admin' ? 'admin.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
   const ext = path.extname(name);
   const allowed = !name.includes('/') && (PAGE_FILES.has(name) || (TYPES[ext] && !['.html', '.js'].includes(ext)));
   if (!allowed) { res.statusCode = 404; return res.end('Not found'); }

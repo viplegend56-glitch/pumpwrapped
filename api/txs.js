@@ -6,6 +6,8 @@
 
 const { send, cors, WALLET_RE } = require('../lib/http');
 const { fetchPage, reduceTx, cleanKey } = require('../lib/helius');
+const settings = require('../lib/settings');
+const stats = require('../lib/stats');
 
 const YEAR = Number(process.env.WRAPPED_YEAR) || 2026;
 const PAGES = Math.max(1, Math.min(10, Number(process.env.PAGES_PER_CALL) || 5)); // 100 transactions each
@@ -21,6 +23,7 @@ module.exports = async function handler(req, res) {
 
   const key = cleanKey(process.env.HELIUS_API_KEY);
   if (!key) return send(res, 500, { error: 'no_helius_key' });
+  if ((await settings.get()).paused) return send(res, 503, { error: 'paused' });   // switched off from the dev page
 
   const start = Math.floor(Date.UTC(YEAR, 0, 1) / 1000);
   const end = Math.floor(Date.UTC(YEAR + 1, 0, 1) / 1000);
@@ -28,10 +31,11 @@ module.exports = async function handler(req, res) {
   const items = [];
   let cursor = before;
   let scanned = 0;
-  let done = false;
+  let done = false, calls = 0;
 
   for (let i = 0; i < PAGES && Date.now() - t0 < BUDGET_MS; i++) {
     const page = await fetchPage(wallet, { before: cursor, start, end, key });
+    calls++;
     if (page.error) {
       if (!items.length && !scanned) return send(res, page.error === 'helius_busy' ? 429 : 502, { error: page.error, detail: page.detail });
       break; // hand back what we have; the browser retries from `next`
@@ -49,6 +53,7 @@ module.exports = async function handler(req, res) {
     if (done) break;
   }
 
+  await stats.bump('credits', calls * 100);                         // 100 credits per enhanced-transactions call
   // History behind a cursor never changes, so those pages can sit in the CDN.
   const cache = before ? 's-maxage=86400, stale-while-revalidate=604800' : 's-maxage=120';
   send(res, 200, { year: YEAR, items, scanned, next: done ? null : cursor, done }, cache);

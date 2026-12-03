@@ -12,12 +12,16 @@ Keep every file where it is.
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The whole site: the **Your year** page and the **Battle** page. Its settings are the `PW_CONFIG` block near the top |
+| `index.html` | The whole site: the **Your year**, **Battle** and **Leaderboard** pages. Its settings are the `PW_CONFIG` block near the top |
+| `admin.html` | The dev page: the coin, links, banner, pause switch, leaderboard clean-up, numbers and checks. Opens as `/admin` |
+| `reader.js` | Reads a wallet's year, the same way for the page and for the server's leaderboard check |
 | `app.js` | Runs the pages: the lookup, the story cards, sharing, battles and switching between the two pages |
 | `engine.js` | The maths that turns a wallet's trades into the wrap |
 | `api/profile.js`, `api/trades.js`, `api/txs.js`, `api/tokens.js` | The server on Vercel: the pump.fun profile, the year's transactions (`trades` is the fast way, `txs` the fallback), and prices |
 | `lib/` | Shared server code for the `api` folder |
 | `api/sol.js` | `/api/sol`: what SOL cost on each day of the year, for trades made in dollars |
+| `api/rank.js`, `api/leaderboard.js` | Putting a wallet on the leaderboard (the server works the year out itself) and reading the board |
+| `api/config.js`, `api/admin.js`, `api/event.js` | What the dev page sets for the site, the dev page's server side (password protected), and the wrap and fight counters |
 | `api/health.js` | Opens as `/api/health` on your Vercel link: shows the server is running and whether the Helius key is set |
 | `logo.svg`, `icon.svg`, `icon.png` | The logo: on its own, and on a dark tile (the browser tab icon; `icon.png` is 512 px, for your X profile picture) |
 | `og.png` | The picture X and Discord show when someone posts the site's link |
@@ -59,6 +63,27 @@ If your domain already shows this README or the site, this part is done.
 
 3. Back on the **Pages** settings, click **Check again** until the DNS check passes, then tick **Enforce HTTPS**. A brand-new domain can take up to an hour.
 
+### The leaderboard and the dev page
+
+Both need a small database. Without one the site works as before, and the Leaderboard tab stays hidden.
+
+1. **Add the database.** In Vercel open **Integrations**, then **Browse Marketplace**, then **Upstash**, and **Install**. Pick Redis and the free plan (256 MB and 500,000 commands a month, far more than this site uses), any region, any name, then **Create**.
+2. **Connect it.** On the database's page choose **Connect Project** and pick this project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` to the project by itself.
+3. **Set the dev page password.** In the project, **Settings**, **Environment Variables**: add `ADMIN_PASSWORD` with a password of at least 10 characters (letters, numbers and symbols). Keep it in Vercel only.
+4. **Redeploy** (Deployments, the newest one, **Redeploy**). Variables only reach new deployments.
+5. Open `https://pumpwrapped-rho.vercel.app/admin` (or `https://pumpwrapped.site/admin.html`) and sign in. The **Setup** box at the top says what's still missing.
+
+On the dev page:
+
+- **The coin.** Paste the CA; the ticker fills itself in from DexScreener, and the page says what DexScreener knows about the address, so you can see it's the right coin before anyone else does. The coin section appears on the site within a minute. Empty the box to hide it again.
+- **Links and banner.** X and Telegram links for the top bar, and one line across the top of every page, with a link if you like.
+- **Pause wrapping.** Stops new wallet reads, so no more Helius credits get spent. Pages Vercel has already kept still open.
+- **Numbers.** Wraps, fights and leaderboard adds, and an estimate of the Helius credits the server spent (Helius's dashboard has the exact figure).
+- **Leaderboard.** Take a wallet off the board for good (and put it back).
+- **Checks.** Whether Helius and the database answer.
+
+How the leaderboard stays honest: the page never sends numbers. **Rank it** (on the Leaderboard page, or **Add to leaderboard** on the last card of a year) sends only the username or wallet, and the server reads that wallet's year from the chain itself, with the same code and the same addresses the page uses (`reader.js`). Right after someone wraps a wallet, every one of those pages is already in Vercel's cache, so the check costs no Helius credits. A wallet is worked out again at most every six hours. One address can rank 10 wallets an hour, and the whole site 400 a day (`RANK_PER_HOUR` and `RANK_PER_DAY` in Vercel change that). Wallets with more than 150,000 transactions this year can't be checked in full, so they're turned away rather than listed with half a year. Win rate only lists wallets with 20 or more finished coins.
+
 ### Optional: only your site may use the server
 
 Out of the box, any website can call your Vercel server, which spends your Helius credits. To limit it to your site, add `ALLOWED_ORIGINS` in Vercel with your addresses separated by commas, for example `https://yourdomain.xyz,https://www.yourdomain.xyz`, then redeploy. Scripts outside a browser can still call it; this stops other websites from using it.
@@ -74,10 +99,16 @@ To update the site later, upload the changed files the same way. GitHub Pages an
 | `site` | Your address for the share text. Set to `https://pumpwrapped.site` |
 | `xUrl` | Shows an X link in the top bar when set |
 | `coin.ca`, `coin.symbol` | Paste a contract address to show the coin block with **Copy CA** and **Buy on pump.fun** |
-| `maxTx`, `maxCoins` | How much of a very active wallet to read and price |
-| `reader` | `'moves'` reads every transaction that moves the wallet's tokens. `'out'` reads only the ones where the wallet sent something, which leaves out airdrop spam. Keep `'moves'` until `'out'` has been checked on a real wallet (see **Cost and speed**) |
+| `maxTx`, `maxCoins` | How much of a very active wallet to read (150,000 transactions) and price (2,000 coins) |
+| `reader` | `'out'` (the default) reads only transactions where the wallet sent something: every buy and sell, none of the airdrop spam. `'moves'` reads every transaction that moves the wallet's tokens, about twice as many |
 
 Share links work as `https://pumpwrapped.site/?u=username`. `https://pumpwrapped.site/#battle` opens the Battle page, and `https://pumpwrapped.site/?a=one&b=two#battle` runs that fight straight away (the address bar shows this link after every fight).
+
+### The battle
+
+Every stat is a round. The round's winner lands a hit (a crit when it wasn't close), the loser's health bar drops, back-to-back wins make a combo, and a tie is a clash. Winning by five rounds or more ends in a K.O.; otherwise it goes to the scorecard. Health is only for show: every hit is 14, a crit 17, so the player who won more rounds always ends with more health. A click or Enter skips to the end, and with reduced motion turned on the result shows straight away.
+
+The music and sound effects are made in the browser with Web Audio (an original loop, nothing downloaded, no licence needed). Browsers only allow sound after a click, so a shared fight link shows **Tap for sound**. The speaker button turns it off, and the choice is remembered.
 
 The address in `og:image` and `og:url` near the top of `index.html` is `https://pumpwrapped.site`. Change it there if the domain changes.
 
@@ -94,6 +125,14 @@ pump.fun answers some requests only for its own site (checked 2 December 2026): 
 
 The site explains every number under **How we count**. In short: realized profit only, fees included; a coin still held is left out unless it's dead (worth under $15K, or no market at all), in which case the rest counts as a loss; a rug is a dead coin that took 80% or more; **Left on the table** is, for each sale of a pump.fun coin, the coins sold times how far the price climbed afterwards, checked on the 24 coins most likely to have run, so it's a minimum.
 
+Trades the chain shows in odd shapes are counted as what they are:
+
+- **Paid in dollars.** A coin bought or sold for USDC, USDT or USD1 is a trade, counted in SOL at that day's SOL price.
+- **A speck of a second coin.** Some launchpads and routers leave a few billionths of another token in a trade. It's ignored, and the trade counts.
+- **Coin for coin.** When a coin is swapped straight into another, or moves to a new address one for one (seen on a real wallet: the same 12,514,162 tokens moved through three addresses), its cost goes with it. The old coin doesn't look held and written off, and the new one isn't free.
+- **Part of the bag was free.** When some of the coins came in for free (an airdrop, or bought before the year), a sale counts only for the share that was paid for here. Each sale is charged what the bag cost at that moment.
+- **Left on the table** skips a single sale of more than a tenth of a pump.fun coin's supply (that's a pool move or a bad amount), and a candle's high counts as at most three times where it opened or closed (one bad print shouldn't invent a fortune).
+
 ## Cost and speed
 
 A wallet is read the fast way first: Helius's `getTransactionsForAddress`, up to 1,000 transactions per call, at 10 credits per 100 transactions. It asks only for transactions in which the wallet sent or received a token. A well-known wallet is named in tens of thousands of other people's transactions and gets dusted with spam, and without that filter those bury the trades. (If that finds no trades at all, the page looks once more at everything before saying the wallet is empty.) The page asks for the year as twelve months, and cuts a busy month into four stretches read side by side (six calls at once at most), so a 20,000-transaction wallet is about 25 calls and 2,000 credits, and takes seconds. An empty wallet costs about 120 credits (twelve empty months at the 10-credit minimum).
@@ -105,8 +144,8 @@ What keeps the bill down:
 - **Small wallets take three calls.** Today, this month so far, and the rest of the year go out together; only a wallet with more than 1,000 transactions before this month gets read month by month.
 - **Nothing is read twice.** Every request covers a fixed stretch (the year up to this month, a month, or a day), and Vercel's CDN keeps the answer for a finished stretch for 30 days. The second person to wrap the same wallet, or the same person a week later, spends credits only on today.
 - **Only the wallet's own token moves are read**, not other people's transactions that name it.
-- **`reader: 'out'`** goes further and skips airdrops too. On one well-known wallet two thirds of everything read was spam coins being sent to it. To check it before switching: open the site with `?reader=out` added to a wallet link (for example `https://pumpwrapped.site/?u=WALLET&reader=out`) and compare the trade count with the same link without it. Same trades, fewer transactions read: set `reader: 'out'` in `index.html`. Fewer trades: leave it on `'moves'`.
-- **`maxTx`** (60,000) is the most one wallet can cost: about 6,000 credits. Lower it in `index.html` to cap that harder.
+- **Only transactions where the wallet sent something** (`reader: 'out'`). Spam only ever arrives, so it's never read. Checked on 2 December 2026 against the old way on four days spread across a busy wallet's year: the same buys and sells every day, from about half the transactions. On another wallet that had been dusted with spam, a fifth.
+- **`maxTx`** (150,000) is the most one wallet can cost: about 15,000 credits. With the spam left out, a full year of a wallet doing 16,000 trades was 35,000 transactions (about 3,500 credits, read in under 10 seconds).
 - **`ALLOWED_ORIGINS`** (see above) stops other websites from spending your credits.
 - A finished wrap is kept in the visitor's browser for six hours, so reopening it or using it in a battle costs nothing.
 
@@ -114,7 +153,7 @@ What keeps the bill down:
 
 ```
 HELIUS_API_KEY=your_key node test/local.js  # http://localhost:3000
-npm test                                    # 32 tests
+npm test                                    # 47 tests
 ```
 
 On your own computer the page calls the local server by itself, whatever the `api` setting says.

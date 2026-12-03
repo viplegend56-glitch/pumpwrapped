@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var C = Object.assign({ year: 2026, brand: 'Pump Wrapped', site: '', xUrl: '', coin: { ca: '', symbol: '' }, maxTx: 60000, maxCoins: 600, api: '', reader: 'moves' }, window.PW_CONFIG || {});
+  var C = Object.assign({ year: 2026, brand: 'Pump Wrapped', site: '', xUrl: '', coin: { ca: '', symbol: '' }, maxTx: 150000, maxCoins: 2000, api: '', reader: 'out' }, window.PW_CONFIG || {});
   var E = window.PWEngine;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -17,7 +17,7 @@
   // (the wallet sent something: fewer transactions, no airdrop spam). ?reader=out on the address
   // tries one without changing the setting; a wrap read that way is not kept in the browser.
   var readerTry = (/[?&]reader=(moves|out|all)\b/.exec(location.search) || [])[1] || '';
-  var READER = readerTry || (/^(moves|out|all)$/.test(C.reader) ? C.reader : 'moves');
+  var READER = readerTry || (/^(moves|out|all)$/.test(C.reader) ? C.reader : 'out');
 
   /* ---------- formatting ---------- */
   var nf = new Intl.NumberFormat('en-US');
@@ -58,6 +58,13 @@
     empty: 'No trades found for this wallet in ' + C.year + '. Check the username, or paste the wallet you actually trade from.',
     need_two: 'Enter two players: a pump.fun username or a wallet address for each.',
     same: 'That\u2019s the same wallet twice. Pick two different players.',
+    paused: 'Wrapping is paused for a little while. Try again later.',
+    slow_down: 'That\u2019s a lot of ranking from one place. Try again in an hour.',
+    too_big: 'This wallet has more than 150,000 transactions this year, so its year can\u2019t be checked in full for the leaderboard.',
+    hidden: 'This wallet was taken off the leaderboard by the site owner.',
+    no_store: 'The leaderboard isn\u2019t switched on yet.',
+    store_error: 'The leaderboard didn\u2019t answer. Try again in a minute.',
+    read_failed: 'Couldn\u2019t read that wallet just now. Try again in a minute.',
     cancelled: ''
   };
   function fail(code) { var e = new Error(code); e.code = code; return e; }
@@ -82,9 +89,9 @@
   var cacheKey = function (wallet) { return 'pw:' + C.year + ':' + wallet; };
   function cacheGet(wallet) {
     if (readerTry) return null;
-    try { var v = JSON.parse(localStorage.getItem(cacheKey(wallet))); return v && v.v === 2 && Date.now() - v.at < 6 * 3600e3 ? v.W : null; } catch (_) { return null; }
+    try { var v = JSON.parse(localStorage.getItem(cacheKey(wallet))); return v && v.v === 3 && Date.now() - v.at < 6 * 3600e3 ? v.W : null; } catch (_) { return null; }
   }
-  function cacheSet(W) { if (readerTry) return; try { localStorage.setItem(cacheKey(W.wallet), JSON.stringify({ v: 2, at: Date.now(), W: W })); } catch (_) {} }
+  function cacheSet(W) { if (readerTry) return; try { localStorage.setItem(cacheKey(W.wallet), JSON.stringify({ v: 3, at: Date.now(), W: W })); } catch (_) {} }
 
   // One API call, retried a few times when Helius is busy.
   async function patient(path, token) {
@@ -98,93 +105,14 @@
     }
   }
 
-  // The fast way: 1,000 transactions per call, a tenth of the Helius credits of the slow way.
-  // Three calls go out together: today, this month up to last midnight, and the rest of the year.
-  // Most wallets fit in those three and are done. A wallet with more than 1,000 transactions
-  // before this month gets the older months read side by side, six calls at a time, and a busy
-  // month is cut into four stretches so it doesn't wait on one long queue.
-  // Every stretch starts and ends on a fixed boundary (the year, a month, midnight UTC), so the
-  // same wallet asked for twice makes the same requests, and the server's answers to them are
-  // kept by the CDN: a finished stretch for 30 days, today's for two minutes. A repeat wrap of
-  // the same wallet, by anyone, then costs no Helius credits except for today.
+  // The fast way (reader.js): 1,000 transactions per call, a tenth of the Helius credits of the
+  // slow way, in fixed stretches of time that Vercel's cache keeps, so a repeat costs nothing.
   var fastOff = false;
   async function readFast(wallet, progress, token, mode) {
-    var now = Math.floor(Date.now() / 1000), today = Math.floor(now / 86400) * 86400;
-    var yStart = Date.UTC(C.year, 0, 1) / 1000, yEnd = Date.UTC(C.year + 1, 0, 1) / 1000;
-    var lead = [], head = null;                                    // newest stretches, and everything before them
-    if (now >= yEnd) head = { from: yStart, to: yEnd };
-    else if (now >= yStart) {
-      var mStart = Date.UTC(C.year, new Date(now * 1000).getUTCMonth(), 1) / 1000;
-      lead.push({ from: today, to: Math.min(yEnd, today + 86400) });           // today
-      if (today > mStart) lead.push({ from: mStart, to: today });              // this month up to last midnight
-      if (mStart > yStart) head = { from: yStart, to: mStart };                // the year before this month
-    }
-    // The months that end at or before `tail` (a time inside the year), newest first.
-    var monthsUpTo = function (tail) {
-      var out = [], end = tail + 1;
-      for (var m = 11; m >= 0; m--) {
-        var from = Date.UTC(C.year, m, 1) / 1000, to = Date.UTC(C.year, m + 1, 1) / 1000;
-        if (from < end) out.push({ from: from, to: Math.min(to, end) });
-      }
-      return out;
-    };
-    var items = [], scanned = 0, capped = false;
-    var running = 0, waiting = [];
-    var gate = function (job) {                                    // at most six calls in flight
-      return new Promise(function (ok, no) {
-        var run = function () { running++; job().then(ok, no).then(function () { running--; if (waiting.length) waiting.shift()(); }); };
-        if (running < 6) run(); else waiting.push(run);
-      });
-    };
-    var full = function () { return scanned >= C.maxTx; };
-    var page = async function (w, next) {                          // one call: up to 1,000 transactions of a stretch
-      var r = await gate(function () {
-        return patient('/api/trades?v=4&wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (mode && mode !== 'moves' ? '&mode=' + mode : '') + (next ? '&token=' + encodeURIComponent(next) : ''), token);
-      });
-      scanned += r.scanned;
-      progress({ count: scanned, stage: 'Reading the chain' });
-      return r;
-    };
-    // One stretch of time, newest first. -> { items, partial } (partial = stopped at the read limit)
-    var readSpan = async function (w, depth) {
-      var out = { items: [], partial: false }, next = '';
-      for (;;) {
-        var r = await page(w, next);
-        out.items = out.items.concat(r.items);
-        if (r.done || !r.next) return out;
-        if (full()) { out.partial = true; return out; }
-        // More to come. Split what's left of the stretch in four and read the parts together.
-        if (!next && depth < 2 && r.tail && r.tail - w.from > 4 * 3600) {
-          var step = Math.ceil((r.tail + 1 - w.from) / 4), parts = [];
-          for (var k = 0; k < 4; k++) parts.push({ from: w.from + k * step, to: Math.min(w.from + (k + 1) * step, r.tail + 1) });
-          var got = await Promise.all(parts.filter(function (x) { return x.to > x.from; }).map(function (x) { return readSpan(x, depth + 1); }));
-          got.forEach(function (g) { out.items = out.items.concat(g.items); if (g.partial) out.partial = true; });
-          return out;
-        }
-        next = r.next;
-      }
-    };
-    // Read a list of stretches (newest first) six at a time; nothing older than a cut-off one is kept.
-    var readAll = async function (list) {
-      for (var i = 0; i < list.length && !capped; i += 6) {
-        var batch = await Promise.all(list.slice(i, i + 6).map(function (w) { return readSpan(w, 0); }));
-        for (var j = 0; j < batch.length; j++) {
-          items = items.concat(batch[j].items);
-          if (batch[j].partial) { capped = true; break; }
-        }
-        if (full() && i + 6 < list.length) capped = true;
-      }
-    };
     progress({ stage: 'Reading the chain' });
-    var first = (await Promise.all([head ? page(head, '') : null, readAll(lead)]))[0];
-    if (!first || capped) return { items: items, scanned: scanned, capped: capped };
-    items = items.concat(first.items);
-    if (first.done || !first.next) return { items: items, scanned: scanned, capped: false };
-    if (full()) return { items: items, scanned: scanned, capped: true };
-    // More than one page before this month: the first page covered everything down to its oldest
-    // transaction, so read from there back to January, month by month.
-    await readAll(monthsUpTo(first.tail || head.to - 1));
-    return { items: items, scanned: scanned, capped: capped };
+    return window.PWReader.readYear({ year: C.year, wallet: wallet, mode: mode, maxTx: C.maxTx,
+      get: function (path) { return patient(path, token); },
+      onPage: function (scanned) { progress({ count: scanned, stage: 'Reading the chain' }); } });
   }
 
   // The slow way: the enhanced-transactions API, 100 per page, one page after another.
@@ -253,8 +181,11 @@
     // goes out together with the prices; otherwise the prices decide which coins, in a second pass.
     var peaks = E.fumbleWanted(agg, {}, 24), together = peaks.length < 24;
     if (together) for (var q = 0; q < peaks.length; q += 12) jobs.push({ mints: [], peaks: peaks.slice(q, q + 12) });
-    if (token.cancelled) throw fail('cancelled');
-    (await Promise.all(jobs.map(post))).forEach(merge);
+    // Six requests at a time (each one is three DexScreener calls on the server).
+    for (var j = 0; j < jobs.length; j += 6) {
+      if (token.cancelled) throw fail('cancelled');
+      (await Promise.all(jobs.slice(j, j + 6).map(post))).forEach(merge);
+    }
     if (token.cancelled) throw fail('cancelled');
     peaks = together ? [] : E.fumbleWanted(agg, tokens, 24);
     if (peaks.length) {
@@ -429,6 +360,7 @@
     add('yellow', '<p class="s-kicker">That was your ' + W.year + '.</p><canvas class="share-thumb" data-thumb width="1200" height="675" aria-label="Your share card"></canvas>' +
       '<div class="s-links"><button class="btn" type="button" data-share>Share this card</button>' +
       '<button class="btn ghost" type="button" data-battle>Battle a friend</button>' +
+      '<button class="btn ghost" type="button" data-rank>Add to leaderboard</button>' +
       '<a class="btn ghost" href="https://solscan.io/account/' + esc(W.wallet) + '" target="_blank" rel="noopener">Solscan</a></div>' +
       '<ul class="facts" style="margin-top:1.6rem">' + W.top.winners.slice(0, 3).map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl, true) + '</b></li>'; }).join('') +
       W.top.losers.slice(0, 3).map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl) + '</b></li>'; }).join('') + '</ul>' + foot);
@@ -535,6 +467,7 @@
     if (t.closest('#story-pause')) { setPaused(!st.userPaused); return; }
     if (t.closest('[data-share]')) { openShare(st.W); return; }
     if (t.closest('[data-battle]')) { challenge(st.W); return; }
+    if (t.closest('[data-rank]')) { rankFromStory(t.closest('[data-rank]'), st.W); return; }
     if (t.closest('a,button')) return;
     if (performance.now() - downAt > 350) return;                 // that was a hold, not a tap
     var box = frame.getBoundingClientRect();
@@ -674,6 +607,215 @@
     } catch (_) { $('#share-note').textContent = 'This browser won’t copy images. Use Save image instead.'; }
   });
 
+  /* ---------- sound: made in the browser, no audio files ---------- */
+  // An original loop (A minor, 150 BPM: four-on-the-floor kick, backbeat snare, hats, a plucked
+  // bass, and a square-wave arpeggio that joins the second time round) plus the fight's whooshes,
+  // hits, bells and stingers, all built from oscillators and noise with Web Audio. Browsers only
+  // allow sound after a click, so nothing plays until one; on or off is remembered.
+  var Sound = (function () {
+    var KEY = 'pw:sound', on = true;
+    try { on = localStorage.getItem(KEY) !== 'off'; } catch (_) {}
+    var ctx = null, master, musicBus, musicTone, sfxBus, echo, noiseBuf, seq = null, stopping = null, want = false, level = 0.34;
+    var listeners = [], BPM = 150, STEP = 60 / BPM / 4;
+    var changed = function () { listeners.forEach(function (fn) { try { fn(); } catch (_) {} }); };
+
+    function init() {
+      if (ctx) return ctx;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { ctx = new AC(); } catch (_) { ctx = null; return null; }
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.25;
+      master = ctx.createGain(); master.gain.value = on ? 0.85 : 0;
+      master.connect(comp); comp.connect(ctx.destination);
+      musicTone = ctx.createBiquadFilter(); musicTone.type = 'lowpass'; musicTone.frequency.value = 16000;
+      musicBus = ctx.createGain(); musicBus.gain.value = level;
+      musicBus.connect(musicTone); musicTone.connect(master);
+      sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master);
+      echo = ctx.createDelay(1); echo.delayTime.value = STEP * 3;            // a dotted-eighth echo on the lead
+      var fb = ctx.createGain(), wet = ctx.createGain(); fb.gain.value = 0.28; wet.gain.value = 0.35;
+      echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(musicBus);
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      var d = noiseBuf.getChannelData(0);
+      for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      ctx.onstatechange = function () { changed(); if (running() && on && want) startLoop(); };
+      return ctx;
+    }
+    function running() { return !!ctx && ctx.state === 'running'; }
+    function live() { return on && running(); }
+    // Call from a click: makes (or wakes) the audio. Does nothing harmful without one.
+    function unlock() {
+      var c = init();
+      if (c && c.state === 'suspended' && !document.hidden && on) c.resume().then(changed, function () {});
+      return c;
+    }
+
+    // building blocks
+    function env(g, t, peak, attack, decay) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    }
+    function tone(type, f0, f1, t, dur, vol, dest, filt) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t);
+      if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      env(g, t, vol, 0.005, dur);
+      if (filt) {
+        var bq = ctx.createBiquadFilter(); bq.type = filt[0]; bq.frequency.setValueAtTime(filt[1], t);
+        if (filt[2]) bq.frequency.exponentialRampToValueAtTime(filt[2], t + dur);
+        o.connect(bq); bq.connect(g);
+      } else o.connect(g);
+      g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
+      return g;
+    }
+    function hiss(t, dur, vol, dest, type, f0, f1, q) {
+      var s = ctx.createBufferSource(), bq = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noiseBuf; s.loop = true;
+      bq.type = type; bq.frequency.setValueAtTime(f0, t);
+      if (f1) bq.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      if (q) bq.Q.value = q;
+      env(g, t, vol, 0.004, dur);
+      s.connect(bq); bq.connect(g); g.connect(dest);
+      s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.05);
+    }
+
+    // the loop: Am - F - C - G, four bars of sixteen steps
+    var ROOT = [110, 87.31, 130.81, 98];
+    var ARP = [[440, 523.25, 659.25, 880], [349.23, 440, 523.25, 698.46], [523.25, 659.25, 783.99, 1046.5], [392, 493.88, 587.33, 783.99]];
+    var BASS = { 0: 1, 3: 1, 6: 2, 8: 1, 10: 1, 11: 2, 14: 1 };       // 1 = the root, 2 = an octave up
+    var ORDER = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 1, 2];
+    function playStep(step, t, loops) {
+      var bar = step >> 4, s = step & 15;
+      if (s % 4 === 0) tone('sine', 150, 45, t, 0.28, 0.9, musicBus);                                   // kick
+      if (s === 4 || s === 12 || (bar === 3 && loops % 2 === 1 && s >= 13)) {                              // snare, and a fill every other time round
+        hiss(t, 0.14, 0.42, musicBus, 'highpass', 1500); tone('triangle', 210, 160, t, 0.08, 0.22, musicBus);
+      }
+      if (s % 2 === 0) hiss(t, 0.03, 0.08, musicBus, 'highpass', 7500);                                    // closed hat
+      else if (s === 7 || s === 15) hiss(t, 0.11, 0.1, musicBus, 'highpass', 7000);                         // open hat
+      if (BASS[s]) tone('sawtooth', ROOT[bar] * BASS[s], 0, t, STEP * 1.6, 0.3, musicBus, ['lowpass', 900, 260]);
+      if (loops > 0 && (loops % 2 === 0 || s % 2 === 0)) tone('square', ARP[bar][ORDER[s]], 0, t, STEP * 0.9, 0.05, musicBus, ['lowpass', 3200]).connect(echo);
+    }
+    function pump() {
+      if (!seq || !running()) return;
+      while (seq.next < ctx.currentTime + 0.12) {
+        playStep(seq.step, seq.next, seq.loops);
+        seq.next += STEP; seq.step = (seq.step + 1) % 64; if (!seq.step) seq.loops++;
+      }
+    }
+    function ramp(param, to, secs) {
+      var now = ctx.currentTime;
+      param.cancelScheduledValues(now); param.setValueAtTime(Math.max(0.0001, param.value), now);
+      param.linearRampToValueAtTime(to, now + secs);
+    }
+    function startLoop() {
+      if (!live()) return;
+      if (stopping) { clearTimeout(stopping); stopping = null; }
+      ramp(musicBus.gain, level, 0.05);
+      if (seq) return;
+      seq = { step: 0, loops: 0, next: ctx.currentTime + 0.06, timer: setInterval(pump, 25) };
+      pump();
+    }
+    function stopLoop(fade) {
+      if (!seq) return;
+      if (stopping) clearTimeout(stopping);
+      var done = function () { stopping = null; if (seq) { clearInterval(seq.timer); seq = null; } };
+      if (fade && running()) { ramp(musicBus.gain, 0.0001, fade); stopping = setTimeout(done, fade * 1000 + 60); }
+      else done();
+    }
+
+    // one-off sounds for the fight
+    var sfx = {
+      whoosh: function () { if (live()) hiss(ctx.currentTime, 0.22, 0.32, sfxBus, 'bandpass', 500, 3500, 1.2); },
+      tick: function () { if (live()) tone('square', 1320, 1320, ctx.currentTime, 0.05, 0.05, sfxBus, ['lowpass', 4000]); },
+      hit: function (big) {
+        if (!live()) return;
+        var t = ctx.currentTime;
+        tone('sine', big ? 190 : 160, 38, t, big ? 0.32 : 0.22, 1, sfxBus);
+        hiss(t, big ? 0.16 : 0.09, big ? 0.65 : 0.45, sfxBus, 'highpass', 900);
+        if (big) tone('square', 120, 60, t, 0.18, 0.22, sfxBus, ['lowpass', 1800]);
+      },
+      clash: function () {
+        if (!live()) return;
+        var t = ctx.currentTime;
+        tone('square', 1760, 1700, t, 0.3, 0.07, sfxBus, ['bandpass', 2600]);
+        tone('square', 2349, 2300, t, 0.36, 0.05, sfxBus, ['bandpass', 3200]);
+        hiss(t, 0.12, 0.28, sfxBus, 'highpass', 3000);
+      },
+      bell: function () {
+        if (!live()) return;
+        var t = ctx.currentTime;
+        tone('triangle', 988, 0, t, 0.8, 0.22, sfxBus); tone('sine', 1976, 0, t, 0.5, 0.07, sfxBus);
+      },
+      stab: function () {
+        if (!live()) return;
+        var t = ctx.currentTime;
+        [220, 261.63, 329.63, 440].forEach(function (f) { tone('sawtooth', f, 0, t, 0.5, 0.1, sfxBus, ['lowpass', 4200, 500]); });
+        tone('sine', 160, 40, t, 0.3, 0.8, sfxBus); hiss(t, 0.2, 0.35, sfxBus, 'highpass', 1200);
+      },
+      combo: function (n) {
+        if (!live()) return;
+        var t = ctx.currentTime, f = 660 * Math.pow(1.122, Math.min(n, 6));
+        tone('square', f, 0, t, 0.06, 0.06, sfxBus, ['lowpass', 5000]); tone('square', f * 1.5, 0, t + 0.07, 0.09, 0.06, sfxBus, ['lowpass', 5000]);
+      },
+      ko: function () {
+        if (!live()) return;
+        var t = ctx.currentTime;
+        tone('sine', 95, 26, t, 1.4, 1, sfxBus);
+        hiss(t, 1.1, 0.4, sfxBus, 'lowpass', 900, 120);
+        tone('sawtooth', 620, 70, t + 0.05, 0.9, 0.12, sfxBus, ['lowpass', 2400, 300]);
+      },
+      fanfare: function () {
+        if (!live()) return;
+        var t = ctx.currentTime + 0.02, n = [523.25, 659.25, 783.99, 1046.5];
+        n.forEach(function (f, i) { tone('square', f, 0, t + i * 0.13, 0.12, 0.08, sfxBus, ['lowpass', 5000]); tone('triangle', f / 2, 0, t + i * 0.13, 0.12, 0.12, sfxBus); });
+        [523.25, 659.25, 783.99].forEach(function (f) { tone('square', f, 0, t + 0.55, 0.9, 0.06, sfxBus, ['lowpass', 3000, 1200]); });
+        tone('triangle', 130.81, 0, t + 0.55, 0.9, 0.25, sfxBus);
+      },
+      draw: function () {
+        if (!live()) return;
+        var t = ctx.currentTime;
+        tone('square', 392, 370, t, 0.32, 0.07, sfxBus, ['lowpass', 1800]);
+        tone('square', 349.23, 311.13, t + 0.36, 0.7, 0.07, sfxBus, ['lowpass', 1600, 500]);
+      }
+    };
+
+    document.addEventListener('visibilitychange', function () {
+      if (!ctx) return;
+      if (document.hidden) ctx.suspend().catch(function () {});
+      else if (on) ctx.resume().catch(function () {});
+    });
+
+    return {
+      unlock: unlock,
+      isOn: function () { return on; },
+      running: running,
+      onChange: function (fn) { listeners.push(fn); },
+      setOn: function (v) {
+        on = !!v;
+        try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (_) {}
+        if (on) unlock();
+        if (ctx) ramp(master.gain, on ? 0.85 : 0, 0.08);
+        if (on && want) startLoop();
+        if (!on) stopLoop(0);
+        changed();
+      },
+      // the loop: on while a fight is on screen
+      music: function (yes) { want = !!yes; if (want) { unlock(); startLoop(); } else stopLoop(0.6); },
+      // 'fight' = full; 'after' = quieter and muffled, under the result
+      mode: function (m) {
+        level = m === 'after' ? 0.2 : 0.34;
+        if (!ctx) return;
+        var now = ctx.currentTime;
+        musicTone.frequency.cancelScheduledValues(now); musicTone.frequency.setValueAtTime(musicTone.frequency.value, now);
+        musicTone.frequency.exponentialRampToValueAtTime(m === 'after' ? 1200 : 16000, now + (m === 'after' ? 1.2 : 0.3));
+        if (seq && !stopping) ramp(musicBus.gain, level, 0.8);
+      },
+      sfx: sfx,
+      state: function () { return { on: on, want: want, playing: !!seq, stopping: !!stopping, ctx: ctx ? ctx.state : null, music: musicBus ? +musicBus.gain.value.toFixed(3) : null }; }
+    };
+  })();
+
   /* ---------- battle ---------- */
   var playerId = function (W) { return W.profile.username || W.wallet; };   // what to type to get this player again
   function avatarHtml(W, cls) {
@@ -681,27 +823,28 @@
     var img = W.profile.avatar ? '<img src="' + esc(W.profile.avatar) + '" alt="" referrerpolicy="no-referrer">' : '';
     return '<span class="ava ' + cls + '"><span>' + letter + '</span>' + img + '</span>';
   }
+  var pct = function (v) { return Math.round(v * 100) + '%'; };
   // Score two years stat by stat. dir: 1 = higher wins, -1 = lower wins, 0 = shown but not scored.
   function scoreFight(A, B) {
     var rows = [
-      ['Made more money', A.pnl.sol, B.pnl.sol, 1, function (v) { return sol(v, true); }],
-      ['Better win rate', A.win.rate, B.win.rate, 1, function (v) { return Math.round(v * 100) + '%'; }],
-      ['Bigger best trade', A.best ? A.best.pnl : 0, B.best ? B.best.pnl : 0, 1, function (v) { return sol(v, true); }],
-      ['Smaller worst trade', A.worst ? A.worst.pnl : 0, B.worst ? B.worst.pnl : 0, 1, function (v) { return sol(v); }],
-      ['Ate fewer rugs', A.rugs.count, B.rugs.count, -1, int],
-      ['Left less on the table', A.fumble ? A.fumble.total : 0, B.fumble ? B.fumble.total : 0, -1, function (v) { return v ? usd(v) : 'none'; }],
-      ['Paid less in fees', A.totals.fees, B.totals.fees, -1, function (v) { return sol(v); }],
-      ['Trades', A.totals.trades, B.totals.trades, 0, int]
+      ['money', 'Made more money', A.pnl.sol, B.pnl.sol, 1, function (v) { return sol(v, true); }],
+      ['win', 'Better win rate', A.win.rate, B.win.rate, 1, pct],
+      ['best', 'Bigger best trade', A.best ? A.best.pnl : 0, B.best ? B.best.pnl : 0, 1, function (v) { return sol(v, true); }],
+      ['worst', 'Smaller worst trade', A.worst ? A.worst.pnl : 0, B.worst ? B.worst.pnl : 0, 1, function (v) { return sol(v); }],
+      ['rugs', 'Ate fewer rugs', A.rugs.count, B.rugs.count, -1, int],
+      ['fumble', 'Left less on the table', A.fumble ? A.fumble.total : 0, B.fumble ? B.fumble.total : 0, -1, function (v) { return v ? usd(v) : 'none'; }],
+      ['fees', 'Paid less in fees', A.totals.fees, B.totals.fees, -1, function (v) { return sol(v); }],
+      ['trades', 'Trades', A.totals.trades, B.totals.trades, 0, int]
     ];
     var score = [0, 0];
     var out = rows.map(function (r) {
-      var win = r[3] === 0 || r[1] === r[2] ? -1 : ((r[1] > r[2]) === (r[3] > 0) ? 0 : 1);
+      var win = r[4] === 0 || r[2] === r[3] ? -1 : ((r[2] > r[3]) === (r[4] > 0) ? 0 : 1);
       if (win >= 0) score[win]++;
-      return { label: r[0], a: r[4](r[1]), b: r[4](r[2]), win: win };
+      return { key: r[0], label: r[1], a: r[5](r[2]), b: r[5](r[3]), va: r[2], vb: r[3], scored: r[4] !== 0, win: win };
     });
     var winner = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1, names = [handle(A), handle(B)];
     return { A: A, B: B, names: names, rows: out, score: score, winner: winner,
-      verdict: winner < 0 ? 'A draw. Nobody is proud.' : names[winner] + ' wins ' + Math.max(score[0], score[1]) + '–' + Math.min(score[0], score[1]) + '.',
+      verdict: winner < 0 ? 'A draw. Nobody is proud.' : names[winner] + ' wins ' + Math.max(score[0], score[1]) + '–' + Math.min(score[0], score[1]) + (plan({ rows: out, score: score, winner: winner }).ko ? ' by K.O.' : '.'),
       query: '?a=' + encodeURIComponent(playerId(A)) + '&b=' + encodeURIComponent(playerId(B)) };
   }
   function fightText(F) {
@@ -709,27 +852,129 @@
   }
   function setUrl(query) { try { history.replaceState(null, '', location.pathname + (query || '') + '#battle'); } catch (_) {} }
   function resetArena() {
-    stopFx();
+    stopFx(); Sound.music(false);
+    $('#battle-clash').hidden = true;
     $('#battle-result').hidden = true; $('#battle-form').hidden = false; $('.arena-head').hidden = false; $('#battle-err').hidden = true;
   }
-  // The reveal: both players slam in, then the board scores itself one stat at a time, the
-  // numbers at the top counting up as each stat lands. A click skips to the end.
+
+  // The fight. Both fighters face off under health bars; then every stat is a round. Whoever wins
+  // a round lunges and lands a hit (a crit when it wasn't close), the other one's bar drops, and a
+  // line of commentary says what happened. Ties clash. Win by five rounds or more and it ends in
+  // a K.O.; otherwise it goes to the scorecard. Health is only for show: every round is 14 damage,
+  // a crit 17, which always leaves the round winner with more health than the round loser.
+  // A click or a key skips to the end; with reduced motion the end is shown straight away.
   var fx = { timers: [], finish: null };
-  function stopFx() { fx.timers.forEach(clearTimeout); fx.timers = []; fx.finish = null; var c = $('#battle-clash'); if (c) c.hidden = true; }
-  function confetti(board, side) {
+  function stopFx() { fx.timers.forEach(clearTimeout); fx.timers = []; fx.finish = null; }
+  function confetti(box0, side) {
     var box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
-    var colors = ['var(--pink)', 'var(--yellow)', 'var(--mint)', 'var(--ink)', 'var(--pink-deep)'], html = '';
+    var colors = ['var(--pink)', 'var(--yellow)', 'var(--mint)', 'var(--paper)', 'var(--pink-deep)'], html = '';
     for (var i = 0; i < 46; i++) {
       var x = side === 0 ? 4 + Math.random() * 46 : side === 1 ? 50 + Math.random() * 46 : 8 + Math.random() * 84;
       html += '<i style="left:' + x.toFixed(1) + '%;background:' + colors[i % colors.length] + ';--dx:' + (Math.random() * 160 - 80).toFixed(0) + 'px;--r:' + (Math.random() * 900 - 450).toFixed(0) +
         'deg;animation-delay:' + (Math.random() * 0.35).toFixed(2) + 's;animation-duration:' + (1.5 + Math.random() * 1.1).toFixed(2) + 's' + (i % 3 ? '' : ';border-radius:50%') + '"></i>';
     }
-    box.innerHTML = html; board.appendChild(box);
+    box.innerHTML = html; box0.appendChild(box);
     setTimeout(function () { box.remove(); }, 3200);
   }
+  var MOVES = { money: 'Bag Secured', win: 'Sniper Shot', best: 'Moonshot', worst: 'Damage Control', rugs: 'Rug Dodge', fumble: 'Diamond Hands', fees: 'Gas Saver' };
+  var POW = ['POW!', 'BAM!', 'WHAM!', 'BONK!', 'ZAP!', 'SMACK!', 'THWACK!'];
+  // How one-sided a round was, 0 to 1.
+  function margin(r) {
+    var a = r.va || 0, b = r.vb || 0;
+    if (r.key === 'win') return Math.min(1, Math.abs(a - b) * 2.5);
+    var top = Math.max(Math.abs(a), Math.abs(b));
+    return top > 0 ? Math.min(1, Math.abs(a - b) / top) : 0;
+  }
+  function plan(F) {
+    var w = F.winner, ko = w >= 0 && F.score[w] - F.score[1 - w] >= 5;
+    var list = F.rows.filter(function (r) { return r.scored; }).map(function (r) { return { row: r, m: margin(r), crit: false, dmg: 0, combo: 0 }; });
+    if (ko) {                                         // the winner's most one-sided round lands last, as the finisher
+      var fin = list.filter(function (x) { return x.row.win === w; }).sort(function (p, q) { return q.m - p.m; })[0];
+      list = list.filter(function (x) { return x !== fin; }).concat([fin]);
+    }
+    var hp = [100, 100], last = -1, run = 0;
+    list.forEach(function (x, i) {
+      var r = x.row;
+      if (r.win < 0) { x.hp = hp.slice(); last = -1; run = 0; return; }
+      var l = 1 - r.win;
+      x.crit = w >= 0 && x.m >= 0.6;                  // no crits in a draw, so both end level
+      x.dmg = x.crit ? 17 : 14;
+      if (ko && l !== w) {
+        if (i === list.length - 1) { x.dmg = hp[l]; x.finisher = true; }
+        else x.dmg = Math.max(4, Math.min(x.dmg, hp[l] - 12));   // the finisher is the one that ends it
+      }
+      hp[l] = Math.max(0, hp[l] - x.dmg);
+      run = last === r.win ? run + 1 : 1; last = r.win; x.combo = run;
+      x.hp = hp.slice();
+    });
+    return { rounds: list, ko: ko, hp: hp };
+  }
+  // A line about the round, from the two years.
+  function said(r, F) {
+    if (r.win < 0) return 'Dead even. Nobody blinks.';
+    var W = r.win ? F.B : F.A, L = r.win ? F.A : F.B, wn = F.names[r.win], ln = F.names[1 - r.win];
+    var coin = function (c) { return c && c.symbol ? '$' + c.symbol : 'one coin'; };
+    switch (r.key) {
+      case 'money':
+        if (W.pnl.sol >= 0 && L.pnl.sol < 0) return wn + ' is up ' + sol(W.pnl.sol) + '. ' + ln + ' is down ' + sol(-L.pnl.sol) + '.';
+        if (L.pnl.sol >= 0) return wn + ' banked ' + sol(W.pnl.sol) + '. ' + ln + ' only ' + sol(L.pnl.sol) + '.';
+        return 'Both in the red. ' + ln + ' more so, at ' + sol(L.pnl.sol) + '.';
+      case 'win': return wn + ' won ' + pct(W.win.rate) + ' of their coins. ' + ln + ' won ' + pct(L.win.rate) + '.';
+      case 'best': return W.best ? wn + '’s best: ' + coin(W.best) + ' for ' + sol(W.best.pnl, true) + '.' : wn + ' had the bigger best trade.';
+      case 'worst': return L.worst ? ln + '’s worst: ' + coin(L.worst) + ' at ' + sol(L.worst.pnl) + '. Brutal.' : ln + ' took the bigger hit.';
+      case 'rugs': return W.rugs.count ? ln + ' ate ' + plural(L.rugs.count, 'rug') + '. ' + wn + ', ' + int(W.rugs.count) + '.' : wn + ' didn’t eat a single rug. ' + ln + ' ate ' + plural(L.rugs.count, 'rug') + '.';
+      case 'fumble': return L.fumble && L.fumble.coin && L.fumble.coin.symbol ? ln + ' sold ' + coin(L.fumble.coin) + ' early and left ' + usd(L.fumble.total) + ' on the table.' : ln + ' left ' + usd(L.fumble ? L.fumble.total : 0) + ' on the table.';
+      case 'fees': return ln + ' tipped the validators ' + sol(L.totals.fees) + '.';
+    }
+    return '';
+  }
+  var CROWN = '<svg viewBox="0 0 64 44" aria-hidden="true"><path d="M5 40 9 11l13.5 14L32 4l9.5 21L55 11l4 29z" fill="#FFE14A" stroke="#1B1464" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="30" r="4.5" fill="#FF6FB1" stroke="#1B1464" stroke-width="3"/></svg>';
+  var SPK_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  var SPK_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m16.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  function paintSound() {
+    $$('[data-snd]').forEach(function (btn) {
+      var on = Sound.isOn(), ok = on && Sound.running();
+      btn.innerHTML = (on ? SPK_ON : SPK_OFF) + '<span>' + (!on ? 'Sound off' : ok ? 'Sound on' : 'Tap for sound') + '</span>';
+      btn.setAttribute('aria-pressed', ok ? 'true' : 'false');
+      btn.classList.toggle('ask', on && !ok);
+    });
+  }
+  Sound.onChange(paintSound);
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-snd]')) return;
+    if (Sound.isOn() && !Sound.running()) Sound.unlock(); else Sound.setOn(!Sound.isOn());
+    paintSound();
+  });
+  function fighterHtml(W, side) {
+    return '<div class="ftr ' + side + '">' +
+      '<span class="crown">' + CROWN + '</span><span class="combo" aria-hidden="true"></span>' +
+      avatarHtml(W, side) +
+      '<b class="nm">' + esc(handle(W)) + '</b>' +
+      '<span class="cls">' + esc(W.persona ? W.persona.name : '') + '</span>' +
+      '<span class="val" data-val></span>' +
+      '<span class="stamp" aria-hidden="true">REKT</span>' +
+    '</div>';
+  }
+  function stageHtml(F) {
+    var bar = function (side) {
+      return '<div class="hp ' + side + '"><span class="hp-name">' + esc(F.names[side === 'a' ? 0 : 1]) + '</span>' +
+        '<span class="bar" role="presentation"><i class="trail"></i><i class="fill"></i></span></div>';
+    };
+    return '<div class="hud" aria-hidden="true">' + bar('a') +
+        '<div class="hud-mid"><b class="rnd" data-rnd>Get ready</b><span class="hud-score"><b data-s="0">0</b><i></i><b data-s="1">0</b></span></div>' +
+        bar('b') + '</div>' +
+      '<div class="ring">' + fighterHtml(F.A, 'a') +
+        '<div class="call"><div class="vs-burst" aria-hidden="true"><span>VS</span></div><span class="lbl" data-lbl></span><b class="move" data-move></b></div>' +
+        fighterHtml(F.B, 'b') + '<div class="fxl" aria-hidden="true"></div>' +
+        '<div class="ann" aria-hidden="true"><b data-ann></b></div></div>' +
+      '<p class="ticker" data-ticker></p>' +
+      '<div class="stage-foot"><button class="snd" type="button" data-snd></button><span class="skip-hint">Click to skip</span></div>';
+  }
+
   function showVersus(A, B) {
-    var F = scoreFight(A, B), a = F.names[0], b = F.names[1];
+    var F = scoreFight(A, B), a = F.names[0], b = F.names[1], P = plan(F);
     stopFx();
+    // the scorecard, under the stage once the fight is over
     var list = F.rows.map(function (r, i) {
       return '<li style="--i:' + i + '"><span class="v l' + (r.win === 0 ? ' win' : '') + '">' + r.a + '</span>' +
         '<span class="k">' + r.label + '</span><span class="v r' + (r.win === 1 ? ' win' : '') + '">' + r.b + '</span></li>';
@@ -744,64 +989,148 @@
       '<ul class="rows">' + list + '</ul>' +
       '<p class="verdict">' + esc(F.verdict) + '</p>' +
       '<div class="row"><button class="btn" type="button" data-fight-share>Share this fight</button>' +
+      '<button class="btn ghost" type="button" data-rematch>Watch again</button>' +
       '<button class="btn ghost" type="button" data-open="0">Open ' + esc(a) + '’s year</button>' +
       '<button class="btn ghost" type="button" data-open="1">Open ' + esc(b) + '’s year</button>' +
       '<button class="btn ghost" type="button" data-again>New fight</button></div>';
-    $$('[data-open]', board).forEach(function (btn) { btn.addEventListener('click', function () { openStory(btn.dataset.open === '0' ? A : B); }); });
+    $$('[data-open]', board).forEach(function (btn) { btn.addEventListener('click', function () { Sound.music(false); openStory(btn.dataset.open === '0' ? A : B); }); });
     $('[data-fight-share]', board).addEventListener('click', function () { openFightShare(F); });
+    $('[data-rematch]', board).addEventListener('click', function () { showVersus(A, B); });
     $('[data-again]', board).addEventListener('click', function () { resetArena(); setUrl(''); $('#b1').focus(); });
     setUrl(F.query);                                               // the address now reopens this exact fight
     if (document.body.dataset.view !== 'battle') route();
     $('#battle-form').hidden = true; $('.arena-head').hidden = true; $('#battle-err').hidden = true;
+    board.hidden = true; board.classList.remove('live', 'done', 'enter');
     window.scrollTo(0, 0);
 
+    var stage = $('#battle-clash');
+    stage.innerHTML = stageHtml(F); stage.className = 'fstage'; stage.hidden = false;
+    paintSound();
+    var q = function (s) { return $(s, stage); };
+    var cards = $$('.ftr', stage), vals = $$('[data-val]', stage), fills = $$('.bar .fill', stage), trails = $$('.bar .trail', stage), bars = $$('.hp', stage);
+    var call = q('.call'), sEls = $$('[data-s]', stage), rnd = q('[data-rnd]'), lbl = q('[data-lbl]'), move = q('[data-move]'), ticker = q('[data-ticker]'), fxl = q('.fxl'), ann = q('[data-ann]'), vs = q('.vs-burst');
     var scoreEls = $$('[data-score]', board), rows = $$('.rows li', board), sides = $$('[data-side]', board);
-    var settle = function (party) {                                // the finished board
+    var at = function (ms, fn) { fx.timers.push(setTimeout(fn, ms)); };
+    var restart = function (el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+    var setHp = function (hp) {
+      [0, 1].forEach(function (i) { fills[i].style.width = hp[i] + '%'; trails[i].style.width = hp[i] + '%'; bars[i].classList.toggle('low', hp[i] > 0 && hp[i] <= 30); });
+    };
+    var say = function (html, cls) { ann.className = ''; ann.innerHTML = html; void ann.offsetWidth; ann.className = cls || 'on'; };
+    var quake = function () { restart(stage, 'quake'); at(450, function () { stage.classList.remove('quake'); }); };
+    var spot = function (side, up) {                                   // where to put an effect: on a card, or between them
+      var box = fxl.getBoundingClientRect();
+      if (side < 0) return { x: box.width / 2, y: box.height * 0.8 };      // under the round's title
+      var c = cards[side].getBoundingClientRect();
+      return { x: (side === 0 ? c.left + c.width * (up ? 0.5 : 0.78) : c.left + c.width * (up ? 0.5 : 0.22)) - box.left, y: c.top + c.height * (up ? 0.18 : 0.4) - box.top };
+    };
+    var drop = function (cls, html, p, life) {
+      var el = document.createElement('span'); el.className = cls; el.innerHTML = html;
+      el.style.left = p.x.toFixed(0) + 'px'; el.style.top = p.y.toFixed(0) + 'px';
+      fxl.appendChild(el); setTimeout(function () { el.remove(); }, life);
+    };
+    var live = [0, 0], ended = false;
+    var round = function (x, i, t0) {
+      var r = x.row, w = r.win, l = 1 - w;
+      at(t0, function () {
+        vs.classList.add('gone');
+        rnd.textContent = 'Round ' + (i + 1) + ' of ' + P.rounds.length;
+        lbl.textContent = r.label;
+        move.textContent = w < 0 ? 'Clash!' : MOVES[r.key] + '!'; move.className = 'move' + (w < 0 ? ' tie' : ''); restart(move, 'go');
+        vals[0].textContent = r.a; vals[1].textContent = r.b; vals[0].className = vals[1].className = 'val';
+        cards.forEach(function (c) { c.classList.remove('hurt'); });
+        Sound.sfx.tick();
+      });
+      if (w < 0) {
+        at(t0 + 360, function () { cards.forEach(function (c) { c.classList.add('push'); }); Sound.sfx.whoosh(); });
+        at(t0 + 500, function () { drop('pow tie', '<span>CLASH!</span>', spot(-1), 700); Sound.sfx.clash(); });
+        at(t0 + 760, function () { cards.forEach(function (c) { c.classList.remove('push'); }); });
+      } else {
+        at(t0 + 340, function () { cards[w].classList.add('atk'); Sound.sfx.whoosh(); });
+        at(t0 + 500, function () {
+          cards[w].classList.remove('atk'); restart(cards[l], 'hurt');
+          vals[w].className = 'val up';
+          drop('pow' + (x.crit || x.finisher ? ' crit' : ''), '<span>' + (x.finisher ? 'K.O.!' : x.crit ? 'CRIT!' : POW[i % POW.length]) + '</span>', spot(l), 700);
+          drop('dmg', '−' + x.dmg, spot(l, true), 950);
+          setHp(x.hp);
+          live[w]++; sEls[w].textContent = live[w]; restart(sEls[w], 'bump');
+          if (x.crit || x.finisher) quake();
+          Sound.sfx.hit(x.crit || x.finisher);
+          if (x.combo >= 2) {
+            var c = $('.combo', cards[w]); c.textContent = x.combo + ' hit combo!'; restart(c, 'on');
+            at(120, function () { Sound.sfx.combo(x.combo); });
+          }
+        });
+      }
+      at(t0 + 560, function () { ticker.textContent = said(r, F); restart(ticker, 'new'); });
+    };
+    var cheer = function () {
+      if (ended) return; ended = true;
+      if (F.winner < 0) Sound.sfx.draw(); else Sound.sfx.fanfare();
+    };
+    var settle = function (party, quiet) {                             // the finished fight
       stopFx();
-      board.hidden = false; board.classList.remove('live'); board.classList.add('done');
+      if (quiet) ended = true; else cheer();
+      stage.classList.remove('go', 'quake', 'flash'); stage.classList.add('done', 'instant');
+      vs.classList.add('gone');
+      cards.forEach(function (c) { c.classList.remove('atk', 'hurt', 'push'); });
+      setHp(P.hp);
+      sEls[0].textContent = F.score[0]; sEls[1].textContent = F.score[1];
+      rnd.textContent = P.ko ? 'K.O.' : F.winner < 0 ? 'Draw' : 'Final';
+      lbl.textContent = F.winner < 0 ? 'Nobody is proud.' : P.ko ? 'Knockout' : 'On rounds, ' + Math.max(F.score[0], F.score[1]) + '–' + Math.min(F.score[0], F.score[1]);
+      move.className = 'move' + (F.winner < 0 ? ' tie' : '');
+      move.innerHTML = F.winner < 0 ? 'Draw!' : '<span class="who">' + esc(F.names[F.winner]) + '</span>wins!';
+      call.classList.remove('hush');
+      vals[0].textContent = F.rows[0].a; vals[1].textContent = F.rows[0].b;
+      vals[0].className = 'val' + (F.rows[0].win === 0 ? ' up' : ''); vals[1].className = 'val' + (F.rows[0].win === 1 ? ' up' : '');
+      ticker.textContent = F.verdict;
+      ann.className = ''; ann.innerHTML = '';
+      if (F.winner >= 0) { cards[F.winner].classList.add('champ'); cards[1 - F.winner].classList.add('down'); }
+      board.hidden = false; board.classList.add('done');
       rows.forEach(function (li) { li.classList.add('show'); });
       scoreEls[0].textContent = F.score[0]; scoreEls[1].textContent = F.score[1];
       if (F.winner >= 0) { sides[F.winner].classList.add('won'); sides[1 - F.winner].classList.add('lost'); }
-      if (party && F.winner >= 0) confetti(board, F.winner);
-      board.setAttribute('tabindex', '-1'); board.focus({ preventScroll: true });
+      if (party && F.winner >= 0) confetti(stage, F.winner);
+      Sound.mode('after');
+      requestAnimationFrame(function () { requestAnimationFrame(function () { stage.classList.remove('instant'); }); });
+      board.setAttribute('tabindex', '-1');
+      if (!stage.contains(document.activeElement)) board.focus({ preventScroll: true });
     };
-    board.classList.remove('live', 'done', 'enter');
-    if (reduceMotion) { settle(false); return F; }
 
-    // 1. the clash
-    var clash = $('#battle-clash');
-    clash.innerHTML = '<div class="cl a">' + avatarHtml(A, 'a') + '<b>' + esc(a) + '</b></div><div class="vs-burst" aria-hidden="true"><span>VS</span></div>' +
-      '<div class="cl b">' + avatarHtml(B, 'b') + '<b>' + esc(b) + '</b></div>';
-    board.hidden = true; clash.hidden = false;
-    clash.classList.remove('go', 'out'); void clash.offsetWidth; clash.classList.add('go');
-    var later = function (ms, fn) { fx.timers.push(setTimeout(fn, ms)); };
-    fx.finish = function () { settle(true); };
-    later(1250, function () { clash.classList.add('out'); });
-    // 2. the board, one stat at a time
-    later(1550, function () {
-      clash.hidden = true;
-      scoreEls[0].textContent = '0'; scoreEls[1].textContent = '0';
-      board.classList.add('live'); board.hidden = false;
-      var live = [0, 0], STEP = 430;
-      F.rows.forEach(function (r, i) {
-        later(350 + i * STEP, function () {
-          rows[i].classList.add('show');
-          if (r.win >= 0) {
-            later(170, function () {
-              live[r.win]++; var el = scoreEls[r.win];
-              el.textContent = live[r.win]; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
-            });
-          }
-        });
+    Sound.music(true); Sound.mode('fight');
+    setHp([100, 100]);
+    if (reduceMotion) { settle(false); return F; }
+    fx.finish = function (quiet) { settle(!quiet, quiet); };
+    // 1. the face-off
+    restart(stage, 'go'); Sound.sfx.whoosh();
+    at(470, function () { quake(); Sound.sfx.hit(true); });
+    at(760, function () { stage.classList.remove('go'); say('Ready?'); Sound.sfx.bell(); });
+    at(1500, function () { say('Fight!'); Sound.sfx.stab(); });
+    // 2. the rounds
+    var START = 2150, ROUND = 1000;
+    P.rounds.forEach(function (x, i) { round(x, i, START + i * ROUND); });
+    var end = START + P.rounds.length * ROUND;
+    // 3. the end: a K.O., or the decision
+    if (P.ko) {
+      var loser = 1 - F.winner;
+      at(end - 380, function () { restart(stage, 'flash'); call.classList.add('hush'); cards[loser].classList.add('down'); say('K.O.!', 'on ko hold'); Sound.sfx.ko(); });
+      at(end + 900, function () { settle(true); });
+    } else {
+      at(end, function () {
+        call.classList.add('hush');
+        say(F.winner < 0 ? 'Draw!' : '<small>' + esc(F.names[F.winner]) + '</small>Wins!', 'on hold');
+        cheer();
       });
-      // 3. the verdict
-      later(350 + F.rows.length * STEP + 350, function () { settle(true); });
-    });
+      at(end + 1300, function () { settle(true); });
+    }
     return F;
   }
-  // A click or a key during the reveal jumps to the result.
-  document.addEventListener('click', function (e) { if (fx.finish && e.target.closest('#battle-clash,#battle-result')) fx.finish(); });
-  document.addEventListener('keydown', function (e) { if (fx.finish && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); fx.finish(); } });
+  // A click or a key during the fight jumps to the result (and lets the sound start, if it was waiting for one).
+  document.addEventListener('click', function (e) {
+    if (fx.finish && !e.target.closest('[data-snd]') && e.target.closest('#battle-clash,#battle-result')) { Sound.unlock(); fx.finish(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (fx.finish && !(e.target.closest && e.target.closest('[data-snd]')) && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); Sound.unlock(); fx.finish(); }
+  });
 
   // Both years, one after the other. Errors say which player they are about.
   async function fight(one, two) {
@@ -818,7 +1147,7 @@
       if (tk.cancelled) return;
       if (A.wallet === B.wallet) { await hideLoader(false); showErr(err, 'same'); return; }
       await hideLoader(true);
-      showVersus(A, B);
+      showVersus(A, B); ping('fight');
     } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code, who, who === 'Player one' ? one : two); }
   }
   // From the last card of a year: go to the battle page with that wallet as player one.
@@ -894,18 +1223,108 @@
     g.textAlign = 'left';
   }
 
-  /* ---------- pages: your year and battle, switched from the top bar ---------- */
+  /* ---------- leaderboard ---------- */
+  // The board is read from /api/leaderboard; a wallet gets on it through /api/rank, where the
+  // server works its year out from the chain (never from numbers sent by the page).
+  var LB = { cat: 'pnl', seq: 0 };
+  var LB_NAMES = { pnl: 'profit', best: 'biggest win', win: 'win rate', trades: 'most trades', rugs: 'most rugs eaten', fumble: 'left on the table', rekt: 'most rekt' };
+  function lbValue(cat, v) {
+    if (cat === 'win') return Math.round(v) + '%';
+    if (cat === 'trades' || cat === 'rugs') return int(v);
+    if (cat === 'fumble') return usd(v);
+    return sol(v, true);
+  }
+  function lbDetail(cat, e) {
+    var coin = function (c) { return c && c.s ? '$' + c.s : ''; };
+    if (cat === 'best' && coin(e.best)) return 'on ' + coin(e.best);
+    if (cat === 'rekt' && coin(e.worst)) return 'worst: ' + coin(e.worst) + ', ' + sol(e.worst.v);
+    if (cat === 'win') return 'over ' + plural(e.closed || 0, 'coin');
+    if (cat === 'trades') return 'across ' + plural(e.coins || 0, 'coin');
+    return e.p || '';
+  }
+  async function loadBoard(cat, fresh) {
+    LB.cat = cat;
+    var my = ++LB.seq, list = $('#lb-list'), note = $('#lb-note');
+    $$('.lb-cats [data-cat]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.cat === cat ? 'true' : 'false'); });
+    list.innerHTML = '<li class="lb-empty">Loading the board…</li>'; note.textContent = '';
+    var r;
+    try { r = await api('/api/leaderboard?by=' + cat + (fresh ? '&t=' + Date.now() : '')); }
+    catch (e) { if (my === LB.seq) list.innerHTML = '<li class="lb-empty">' + esc(MESSAGES[e.code] || MESSAGES.store_error) + '</li>'; return; }
+    if (my !== LB.seq) return;
+    if (!r.rows.length) { list.innerHTML = '<li class="lb-empty">Nobody on this one yet. Put the first wallet on it below.</li>'; return; }
+    list.innerHTML = r.rows.map(function (e) {
+      var name = e.u ? '@' + e.u : short(e.w), letter = (e.u || e.w || '?').slice(0, 1).toUpperCase();
+      var ava = '<span class="ava"><span>' + esc(letter) + '</span>' + (e.a && /^https:\/\//.test(e.a) ? '<img src="' + esc(e.a) + '" alt="" referrerpolicy="no-referrer" loading="lazy">' : '') + '</span>';
+      var neg = (cat === 'pnl' || cat === 'rekt') && e.value < 0;
+      return '<li class="lb-row' + (e.rank <= 3 ? ' r' + e.rank : '') + '"><span class="lb-rank">' + e.rank + '</span>' + ava +
+        '<span class="lb-who"><button type="button" data-wrap="' + esc(e.u || e.w) + '" aria-label="Open ' + esc(name) + '’s year">' + esc(name) + '</button><small>' + esc(lbDetail(cat, e)) + '</small></span>' +
+        '<span class="lb-val' + (neg ? ' neg' : '') + '">' + esc(lbValue(cat, e.value)) + '</span></li>';
+    }).join('');
+    note.textContent = (cat === 'win' ? 'Wallets with ' + r.winMin + ' or more finished coins. ' : '') + plural(r.count, 'wallet') + ' on this list.';
+  }
+  // "In at #3 for profit, and #12 for biggest win."
+  function rankLine(ranks) {
+    var best = Object.keys(ranks || {}).filter(function (k) { return ranks[k]; }).sort(function (a, b) { return ranks[a] - ranks[b]; }).slice(0, 2);
+    if (!best.length) return 'On the board.';
+    return 'In at #' + ranks[best[0]] + ' for ' + LB_NAMES[best[0]] + (best[1] ? ', and #' + ranks[best[1]] + ' for ' + LB_NAMES[best[1]] : '') + '.';
+  }
+  function rankWallet(user) {
+    return api('/api/rank', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: user }) });
+  }
+  $$('.lb-cats [data-cat]').forEach(function (b) { b.addEventListener('click', function () { loadBoard(b.dataset.cat); }); });
+  $('#lb-list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-wrap]');
+    if (!b) return;
+    $('#user').value = b.dataset.wrap; location.hash = '#year'; run(b.dataset.wrap);
+  });
+  $('#lb-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var input = $('#lb-user'), v = input.value.trim(), err = $('#lb-err'), ok = $('#lb-ok'), btn = $('#lb-form button[type=submit]');
+    err.hidden = true; ok.hidden = true;
+    if (!v) { showErr(err, 'bad_input'); input.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Reading the chain…';
+    try {
+      var j = await rankWallet(v);
+      ok.textContent = (j.entry.u ? '@' + j.entry.u : short(j.entry.w)) + ': ' + rankLine(j.ranks) + (j.fresh ? '' : ' (checked in the last six hours)');
+      ok.hidden = false;
+      loadBoard(LB.cat, true);
+    } catch (ex) { showErr(err, ex.code, null, v); }
+    finally { btn.disabled = false; btn.textContent = 'Rank it'; }
+  });
+  // From the last card of a year.
+  async function rankFromStory(btn, W) {
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = 'Checking…';
+    try {
+      var j = await rankWallet(playerId(W)), r = j.ranks || {};
+      var top = Object.keys(r).filter(function (k) { return r[k]; }).sort(function (a, b) { return r[a] - r[b]; })[0];
+      btn.textContent = top ? '#' + r[top] + ' for ' + LB_NAMES[top] : 'On the board';
+      btn.title = rankLine(r);
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = e.code === 'hidden' ? 'Not allowed' : e.code === 'slow_down' ? 'Try later' : e.code === 'too_big' ? 'Too big to rank' : 'Try again';
+    }
+  }
+  // Counts finished wraps and fights for the dev page. Nothing about the wallet is sent.
+  function ping(t) {
+    try { var u = API + '/api/event?t=' + t; if (navigator.sendBeacon) navigator.sendBeacon(u, ''); else fetch(u, { method: 'POST', keepalive: true }).catch(function () {}); } catch (_) {}
+  }
+
+  /* ---------- pages: your year, battle and leaderboard, switched from the top bar ---------- */
   function route() {
-    var view = location.hash === '#battle' ? 'battle' : 'year';
+    var view = location.hash === '#battle' ? 'battle' : location.hash === '#top' ? 'top' : 'year';
     $('#view-year').hidden = view !== 'year';
     $('#view-battle').hidden = view !== 'battle';
+    $('#view-top').hidden = view !== 'top';
     document.body.dataset.view = view;
     $$('.tabs-top [data-view]').forEach(function (a) {
       if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
-    document.title = view === 'battle' ? 'Battle a friend | ' + C.brand : C.brand + ' ' + C.year;
-    if (view === 'year' && /[?&]a=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (_) {} }
+    document.title = view === 'battle' ? 'Battle a friend | ' + C.brand : view === 'top' ? 'Leaderboard | ' + C.brand : C.brand + ' ' + C.year;
+    if (view === 'top') loadBoard(LB.cat);
+    if (view !== 'battle' && /[?&]a=/.test(location.search)) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (_) {} }
     if (view === 'battle') { var ar = $('#view-battle'); ar.classList.remove('enter'); void ar.offsetWidth; ar.classList.add('enter'); }
+    else { if (fx.finish) fx.finish(true); Sound.music(false); }    // leaving mid-fight ends it, quietly: the music stays on the battle page
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
@@ -934,7 +1353,7 @@
       var W = await getWrap(input, onProgress, tk);
       if (tk.cancelled) return;
       await hideLoader(true);
-      openStory(W);
+      openStory(W); ping('wrap');
     } catch (e) {
       await hideLoader(false);
       if (e.code !== 'cancelled') { showErr(err, e.code, null, input); err.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }
@@ -942,7 +1361,7 @@
   }
   $('#wrap-form').addEventListener('submit', function (e) { e.preventDefault(); run($('#user').value); });
 
-  $('#battle-form').addEventListener('submit', function (e) { e.preventDefault(); fight($('#b1').value, $('#b2').value); });
+  $('#battle-form').addEventListener('submit', function (e) { e.preventDefault(); Sound.unlock(); fight($('#b1').value, $('#b2').value); });
 
   // The pack opens the year for whatever is typed in; with nothing typed it points at the box.
   $('#pack-btn').addEventListener('click', function () {
@@ -956,16 +1375,38 @@
   // Brand, year and optional blocks from the config.
   $$('[data-brand]').forEach(function (el) { el.textContent = C.brand; });
   $$('[data-year]').forEach(function (el) { el.textContent = C.year; });
-  if (C.xUrl && /^https:\/\//.test(C.xUrl)) { $('#x-link').href = C.xUrl; $('#x-link').hidden = false; }
-  if (C.coin && C.coin.ca) {
-    $('#coin').hidden = false; $('#ca').textContent = C.coin.ca;
-    if (C.coin.symbol) $('#coin-title').textContent = '$' + C.coin.symbol;
-    $('#buy-link').href = 'https://pump.fun/coin/' + encodeURIComponent(C.coin.ca);
-    $('#copy-ca').addEventListener('click', async function () {
-      try { await navigator.clipboard.writeText(C.coin.ca); this.textContent = 'Copied'; } catch (_) { this.textContent = 'Select and copy'; }
-      var btn = this; setTimeout(function () { btn.textContent = 'Copy CA'; }, 1800);
-    });
+  // The coin, links and banner: from the settings at the top of index.html, then from the dev page
+  // (/api/config), which wins when it has a value. Nothing shows until there is a real address.
+  var coinCa = '';
+  function applyCoin(ca, symbol) {
+    if (!ca) return;
+    coinCa = ca; $('#coin').hidden = false; $('#ca').textContent = ca;
+    $('#coin-title').textContent = symbol ? '$' + symbol : 'The coin';
+    $('#buy-link').href = 'https://pump.fun/coin/' + encodeURIComponent(ca);
   }
+  $('#copy-ca').addEventListener('click', async function () {
+    try { await navigator.clipboard.writeText(coinCa); this.textContent = 'Copied'; } catch (_) { this.textContent = 'Select and copy'; }
+    var btn = this; setTimeout(function () { btn.textContent = 'Copy CA'; }, 1800);
+  });
+  function setLink(sel, url) { var a = $(sel); if (a && /^https:\/\//.test(url || '')) { a.href = url; a.hidden = false; } }
+  function showBanner(text, link) {
+    var b = $('#banner');
+    b.innerHTML = link && /^https:\/\//.test(link) ? '<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(text) + '</a>' : esc(text);
+    b.hidden = false;
+  }
+  applyCoin(C.coin && C.coin.ca, C.coin && C.coin.symbol);
+  setLink('#x-link', C.xUrl);
+  (async function () {
+    var c;
+    try { c = await api('/api/config'); } catch (_) { return; }
+    if (c.coin && c.coin.ca) applyCoin(c.coin.ca, c.coin.symbol);
+    if (c.links) { setLink('#x-link', c.links.x); setLink('#tg-link', c.links.telegram); }
+    if (c.paused) showBanner('Wrapping is paused for a little while. Saved wraps and shared fights still open.');
+    else if (c.banner && c.banner.text) showBanner(c.banner.text, c.banner.link);
+    document.body.classList.toggle('lb-on', !!c.leaderboard);
+    $('#top-link').hidden = !c.leaderboard;
+    if (!c.leaderboard && location.hash === '#top') location.hash = '#year';
+  })();
   // Crimped top and bottom edge on the pack, like a foil wrapper.
   (function () {
     var n = 15, pts = [];
@@ -983,5 +1424,5 @@
     fight(pa, pb);
   } else if (u) { $('#user').value = u.slice(0, 120); run(u); }
 
-  window.PW = { openStory: openStory, openShare: openShare, showVersus: showVersus, drawCard: drawCard, drawFight: drawFight, scoreFight: scoreFight, fight: fight, go: go };
+  window.PW = { openStory: openStory, openShare: openShare, showVersus: showVersus, drawCard: drawCard, drawFight: drawFight, scoreFight: scoreFight, fight: fight, go: go, plan: plan, said: said, Sound: Sound };
 })();

@@ -3,7 +3,8 @@
 
    Record shape (from /api/txs):
      { s: signature, t: unix seconds, l: net SOL change incl. fee, f: fee in SOL,
-       k: [[mint, change], ...], x: 1 if a stablecoin moved, e: 1 if it failed }      */
+       k: [[mint, change], ...], x: 1 if a stablecoin moved, u: dollars moved (with x),
+       e: 1 if it failed }      */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.PWEngine = factory();
@@ -14,6 +15,7 @@
   var RUG_LOSS = 0.8;      // lost at least 80% of what went in
   var BUY_MIN = 0.003;     // SOL. Smaller "buys" are airdrop claims and rent, not trades.
   var STALE_DAYS = 30;     // no market data + untouched this long = dead
+  var SWAP_SOL = 0.01;     // SOL. Less than this moving alongside a coin-for-coin swap is fees and rent.
 
   var PERSONAS = {
     sniper:    { name: 'The Sniper',     line: 'In early, out fast, and right more often than not.' },
@@ -59,7 +61,20 @@
     var calendar = new Array(nDays).fill(0), dayPnl = new Array(nDays).fill(0);
     var months = [], hours = new Array(24).fill(0);
     for (var m = 0; m < 12; m++) months.push({ trades: 0, realized: 0, spent: 0 });
-    var T = { tx: list.length, fees: 0, failed: 0, buys: 0, sells: 0, spent: 0, got: 0, skipped: 0, stable: 0 };
+    var T = { tx: list.length, fees: 0, failed: 0, buys: 0, sells: 0, spent: 0, got: 0, skipped: 0, stable: 0, swaps: 0 };
+    var getPos = function (mint) { var q = pos.get(mint); if (!q) { q = newPos(mint); pos.set(mint, q); } return q; };
+    // Take `n` tokens out of a position. Tokens are all alike, so they leave the bag in proportion:
+    // part paid for (with its share of the cost), part free (airdropped, or from before the year).
+    // Anything beyond what we saw in the wallet came from somewhere we couldn't see: unpaid.
+    // -> { paid: tokens that were paid for, cost: their cost in SOL }
+    var takeOut = function (p, n) {
+      var held = p.qty + p.free, inBag = Math.min(n, held);
+      var paid = held > 0 ? Math.min(p.qty, inBag * (p.qty / held)) : 0, cost = 0;
+      if (paid > 0) { cost = p.basis * (paid / p.qty); p.basis -= cost; p.qty -= paid; }
+      p.free = Math.max(0, p.free - (inBag - paid));
+      if (p.qty < p.bought * 1e-6) { p.qty = 0; p.basis = 0; }
+      return { paid: paid, cost: cost };
+    };
     // opts.solDay: dollars per SOL for each day of the year (UTC). With it, a coin bought or sold
     // for a dollar stablecoin counts as a trade, the dollars turned into SOL at that day's price
     // (or the nearest earlier day that has one).
@@ -75,7 +90,25 @@
       T.fees += fee;
       if (r.e) { T.failed++; continue; }
       var coins = (r.k || []).filter(function (c) { return Math.abs(c[1]) > 1e-9; });
+      if (coins.length > 1) {
+        // A speck of a second coin (some launchpads and routers leave one behind) isn't part of the trade.
+        var big = 0;
+        coins.forEach(function (c) { big = Math.max(big, Math.abs(c[1])); });
+        coins = coins.filter(function (c) { return !(Math.abs(c[1]) < 0.001 && Math.abs(c[1]) < big * 1e-6); });
+      }
       if (!coins.length) continue;
+      if (coins.length === 2 && !r.x && Math.abs(sol + fee) < SWAP_SOL && coins[0][1] * coins[1][1] < 0) {
+        // One coin out, another in, no SOL to speak of: the coin moved to a new address (a 1:1
+        // migration) or was swapped for the other. Its cost goes with it, so the old coin doesn't
+        // look held (and get written off when it dies) and the new one isn't counted as free.
+        var a = coins[0][1] < 0 ? coins[0] : coins[1], b = a === coins[0] ? coins[1] : coins[0];
+        var pa = getPos(a[0]), pb = getPos(b[0]), moved = takeOut(pa, -a[1]);
+        var paidIn = b[1] * (moved.paid / -a[1]);
+        pb.qty += paidIn; pb.basis += moved.cost; pb.bought += paidIn; pb.free += b[1] - paidIn;
+        if (paidIn > 0 && !pb.first) pb.first = pa.first || r.t;
+        pa.last = r.t; pb.last = r.t; T.swaps++;
+        continue;
+      }
       if (coins.length !== 1) { T.skipped++; continue; }          // only money <-> one coin counts as a trade
       if (r.x) {                                                  // dollars moved: worth this much SOL that day
         var px = typeof r.u === 'number' ? priceOn(r.t) : null;
@@ -83,7 +116,7 @@
         sol += r.u / px; T.stable++;
       }
       var mint = coins[0][0], d = coins[0][1];
-      var p = pos.get(mint); if (!p) { p = newPos(mint); pos.set(mint, p); }
+      var p = getPos(mint);
       var w = when(r.t, year, nDays);
 
       if (d > 0 && -sol - fee > BUY_MIN) {                         // buy
@@ -94,24 +127,19 @@
         T.buys++; T.spent += cost;
         calendar[w.day]++; hours[w.hour]++; months[w.month].trades++; months[w.month].spent += cost;
       } else if (d < 0 && sol + fee > 0) {                         // sell
-        var q = -d, matched = Math.min(q, p.qty), share = q > 0 ? matched / q : 0, delta = 0;
-        if (matched > 0) {
-          var costOut = p.basis * (matched / p.qty);
-          delta = sol * share - costOut;
-          p.qty -= matched; p.basis -= costOut; p.matchedCost += costOut; p.realized += delta;
+        var q = -d, took = takeOut(p, q), share = q > 0 ? took.paid / q : 0, delta = 0;
+        if (took.paid > 0) {
+          delta = sol * share - took.cost;
+          p.matchedCost += took.cost; p.realized += delta;
         }
-        p.free = Math.max(0, p.free - (q - matched));
-        p.unmatched += sol * (1 - share);                          // sold coins we never saw bought
-        if (p.qty < p.bought * 1e-6) { p.qty = 0; p.basis = 0; }
+        p.unmatched += sol * (1 - share);                          // the part of the sale that wasn't paid for here
         p.sells++; p.got += sol; p.sold += q; p.lastSell = r.t; p.last = r.t;
         p.log.push([r.t, q, sol]);
         T.sells++; T.got += sol;
         calendar[w.day]++; hours[w.hour]++; months[w.month].trades++;
         months[w.month].realized += delta; dayPnl[w.day] += delta;
       } else if (d < 0) {                                          // moved out: neither win nor loss
-        var out = -d, fromQty = Math.min(out, p.qty);
-        if (fromQty > 0) { p.basis -= p.basis * (fromQty / p.qty); p.qty -= fromQty; }
-        p.free = Math.max(0, p.free - (out - fromQty));
+        takeOut(p, -d);
       } else {                                                     // received for free
         p.free += d;
       }
@@ -221,9 +249,10 @@
     agg.positions.forEach(function (p) {
       var m = p.meta; if (!m || !Array.isArray(m.peaks) || !p.log.length) return;
       var byTime = {}; m.peaks.forEach(function (r) { byTime[r[0]] = r; });
-      var usd = 0, soldUsd = 0;
+      var usd = 0, soldUsd = 0, pumpCoin = /pump$/.test(p.mint);
       p.log.forEach(function (s) {
         var r = byTime[s[0]]; if (!r || !(r[1] > 0) || !(r[2] > r[1])) return;
+        if (pumpCoin && s[1] > 1e8) return;       // a tenth of the supply in one sale: a pool move or a bad amount, not a trade
         usd += s[1] * (r[2] - r[1]); soldUsd += s[1] * r[1];
       });
       if (!(usd > 0)) return;
@@ -268,7 +297,7 @@
         found: !!profile.found, links: profile.links || null },
       solUsd: solUsd,
       totals: { tx: T.tx, trades: trades, buys: T.buys, sells: T.sells, coins: all.length, activeDays: active,
-        volume: T.spent + T.got, spent: T.spent, got: T.got, fees: T.fees, failed: T.failed, skipped: T.skipped, stable: T.stable || 0 },
+        volume: T.spent + T.got, spent: T.spent, got: T.got, fees: T.fees, failed: T.failed, skipped: T.skipped, stable: T.stable || 0, swaps: T.swaps || 0 },
       pnl: { sol: total, usd: solUsd ? total * solUsd : null,
         months: months.map(function (m) { return m.realized; }), monthTrades: months.map(function (m) { return m.trades; }),
         bestDay: bestDay < 0 ? null : { date: dateOf(year, bestDay), sol: dayPnl[bestDay] },

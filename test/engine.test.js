@@ -88,6 +88,34 @@ test('a coin bought and sold for dollars is a trade, counted in SOL at each day\
   assert.deepEqual([old.totals.trades, old.totals.skipped, old.totals.stable], [0, 4, 0]);
 });
 
+test('a coin that moves to a new address 1:1 takes its cost with it', () => {
+  // Bought OLD for 1 SOL, OLD was converted into NEW (same amount, only rent and fee), NEW sold for 3 SOL.
+  const W = run([tx(0, -1, [['OLD', 1000]], 0), tx(60, -0.002, [['OLD', -1000], ['NEW', 1000]], 0), tx(120, 3, [['NEW', -1000]], 0)],
+    { OLD: { missing: true }, NEW: live });
+  near(W.pnl.sol, 2);                // not -1 (OLD written off) + 0 (NEW sold "for free")
+  assert.equal(W.rugs.count, 0);
+  assert.equal(W.best.mint, 'NEW');
+  assert.equal(W.totals.swaps, 1);
+  assert.equal(W.totals.skipped, 0);
+});
+
+test('a speck of a second coin in a trade is ignored, the trade still counts', () => {
+  const W = run([tx(0, -1, [['A', 1000], ['DUST', 0.00000002]], 0), tx(60, 2, [['A', -1000], ['DUST', -0.00000001]], 0)], { A: live });
+  assert.deepEqual([W.totals.buys, W.totals.sells, W.totals.skipped], [1, 1, 0]);
+  near(W.pnl.sol, 1);
+});
+
+test('a sale comes out of the whole bag: the free part of it is not profit, the paid part is', () => {
+  // 1,000 came in for free (from before the year), 1,000 bought for 1 SOL, half the bag sold for 4 SOL:
+  // 500 paid-for coins (cost 0.5) sold for 2 SOL = +1.5, the other 2 SOL came from the free coins.
+  const items = [tx(0, -0.000005, [['A', 1000]], 0.000005), tx(10, -1, [['A', 1000]], 0), tx(20, 4, [['A', -1000]], 0)];
+  near(run(items, { A: live }).pnl.sol, 1.5);
+  // and when the coin then dies, the 500 paid-for coins still held are a loss
+  near(run(items, { A: dead }).pnl.sol, 1.5 - 0.5);
+  // selling the rest later: every paid-for coin is accounted for exactly once
+  near(run(items.concat([tx(30, 4, [['A', -1000]], 0)]), { A: dead }).pnl.sol, 1.5 + 1.5);
+});
+
 test('transactions outside the year and duplicates are ignored', () => {
   const a = tx(0, -1, [['A', 1000]], 0);
   const old = { s: 'old', t: Date.UTC(2025, 11, 31) / 1000, l: -5, f: 0, k: [['A', 1]] };
@@ -107,6 +135,13 @@ test('left on the table: coins sold x (later peak price - price at the sale)', (
   assert.equal(W.fumble.coins, 1);
   const flat = run(items(), { Xpump: Object.assign({}, meta, { peaks: [[sellT, 0.00002, 0.00002]] }) });
   assert.equal(flat.fumble, null);            // never traded higher after the sale: nothing left behind
+});
+
+test('left on the table skips a single sale of more than a tenth of a pump.fun coin\u2019s supply', () => {
+  const t = T0 + 100;
+  const W = run([tx(0, -1, [['Zpump', 4e8]], 0), tx(100, 2, [['Zpump', -4e8]], 0)],
+    { Zpump: { name: 'Z', symbol: 'Z', mcap: 5e6, peaks: [[t, 0.00001, 0.01]] } });
+  assert.equal(W.fumble, null);
 });
 
 test('fumble candidates: sold pump.fun coins with their sell times, biggest current value first', () => {

@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dev page | Pump Wrapped</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gabarito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>
+/* The server this page talks to: your Vercel link, the same as `api` in index.html.
+   Nothing secret lives in this file. The password is typed in, sent only to that server,
+   and forgotten when the tab closes. */
+window.PW_ADMIN = { api: 'https://pumpwrapped-rho.vercel.app' };
+</script>
+<style>
+:root{--pink:#FF6FB1;--pink-pale:#FFD3E6;--ink:#1B1464;--yellow:#FFE14A;--red:#DE2530;--mint:#19C29B;--paper:#FFF8FB;
+  --display:"Bagel Fat One","Archivo Black","Arial Black",system-ui,sans-serif;--body:"Gabarito","DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--body);font-size:1.02rem;line-height:1.5;color:var(--paper);background:var(--ink);
+  background-image:radial-gradient(rgba(255,255,255,.08) 1.6px,transparent 1.8px);background-size:15px 15px;-webkit-font-smoothing:antialiased}
+h1,h2{font-family:var(--display);font-weight:400;line-height:1;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px;border-radius:6px}
+.wrap{width:min(860px,100% - 2rem);margin:0 auto;padding:1.2rem 0 4rem}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;margin-bottom:1.6rem}
+.brand{font-family:var(--display);font-size:1.35rem;color:var(--paper);text-decoration:none}
+.tag{background:var(--yellow);color:var(--ink);font-weight:800;font-size:.8rem;padding:.2rem .6rem;border-radius:999px}
+.top .sp{flex:1}
+.top a.plain,.top button.plain{color:var(--paper);font:inherit;font-weight:700;font-size:.92rem;background:none;border:2px solid rgba(255,255,255,.3);border-radius:999px;padding:.35rem .9rem;text-decoration:none;cursor:pointer}
+.card{background:var(--paper);color:var(--ink);border-radius:22px;padding:1.4rem 1.5rem 1.5rem;margin-bottom:1.1rem}
+.card h1{font-size:2.6rem;color:var(--ink);margin-bottom:.6rem}
+.card h2{font-size:1.7rem;margin-bottom:.4rem}
+.card .lead{font-weight:600;opacity:.8;margin-bottom:1rem;max-width:62ch}
+.hero{background:var(--pink)}
+label{display:block;font-weight:800;font-size:.92rem;margin:.9rem 0 .35rem}
+input[type=text],input[type=password],input[type=url]{width:100%;font:inherit;font-weight:600;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:.6rem .8rem}
+input:focus{outline:none;box-shadow:0 0 0 4px var(--yellow)}
+.row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:1rem}
+.row.tight{margin-top:.5rem}
+.row input{flex:1 1 16rem;width:auto}
+.btn{border:0;background:var(--ink);color:var(--yellow);font:inherit;font-weight:800;padding:.7rem 1.2rem;border-radius:999px;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2.5px var(--ink)}
+.btn.warn{background:var(--red);color:var(--paper)}
+.btn[disabled]{opacity:.5;cursor:default}
+.note{font-size:.9rem;font-weight:600;opacity:.7;margin-top:.5rem}
+.msg{margin-top:.9rem;padding:.7rem .95rem;border-radius:12px;font-weight:700;background:var(--mint);color:var(--ink)}
+.msg.bad{background:var(--red);color:var(--paper)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.7rem;margin-top:.6rem}
+.stat{background:var(--pink-pale);border-radius:16px;padding:.8rem .9rem}
+.stat b{display:block;font-family:var(--display);font-weight:400;font-size:1.9rem;line-height:1.05}
+.stat span{font-size:.84rem;font-weight:700;opacity:.75}
+.checks{list-style:none;padding:0;margin:.4rem 0 0}
+.checks li{display:grid;grid-template-columns:1.8rem 1fr;gap:.4rem;padding:.55rem 0;border-bottom:2px solid rgba(27,20,100,.08)}
+.checks li:last-child{border-bottom:0}
+.dot{width:1.3rem;height:1.3rem;border-radius:50%;margin-top:.15rem;border:2.5px solid var(--ink)}
+.dot.ok{background:var(--mint)} .dot.no{background:var(--red)} .dot.maybe{background:var(--yellow)}
+.checks b{display:block}
+.checks span{font-size:.92rem;opacity:.8}
+.switch{display:flex;align-items:center;gap:.9rem;margin-top:.8rem}
+.state{font-weight:800;padding:.3rem .8rem;border-radius:999px;background:var(--mint);white-space:nowrap}
+.state.off{background:var(--red);color:var(--paper)}
+.hidden-list{list-style:none;padding:0;margin:.6rem 0 0}
+.hidden-list li{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.45rem 0;border-bottom:2px solid rgba(27,20,100,.08);font-family:ui-monospace,Menlo,monospace;font-size:.88rem;word-break:break-all}
+.out{white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:.85rem;background:#fff;border:2px solid rgba(27,20,100,.15);border-radius:12px;padding:.8rem;margin-top:.8rem;overflow-x:auto}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:rgba(27,20,100,.08);padding:.05rem .35rem;border-radius:6px;overflow-wrap:anywhere}
+.checks li > div{min-width:0}
+@media (max-width:560px){ .card{padding:1.15rem 1.05rem 1.2rem;border-radius:18px} .card h1{font-size:2.1rem} .top .sp{display:none} .row input{flex-basis:100%} }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <a class="brand" href="./">Pump Wrapped</a><span class="tag">Dev page</span><span class="sp"></span>
+    <a class="plain" href="./" target="_blank" rel="noopener">Open the site</a>
+    <button class="plain" type="button" id="signout" hidden>Sign out</button>
+  </header>
+
+  <section class="card hero" id="login">
+    <h1>Dev page</h1>
+    <p class="lead">Sign in with the password you saved as <code>ADMIN_PASSWORD</code> in Vercel.</p>
+    <form id="login-form" novalidate>
+      <label for="pw">Password</label>
+      <div class="row tight"><input id="pw" type="password" autocomplete="current-password" required><button class="btn" type="submit">Sign in</button></div>
+      <p class="msg bad" id="login-msg" role="alert" hidden></p>
+    </form>
+  </section>
+
+  <div id="panel" hidden>
+    <section class="card" id="setup-card">
+      <h2>Setup</h2>
+      <ul class="checks" id="setup"></ul>
+    </section>
+
+    <section class="card">
+      <h2>The coin</h2>
+      <p class="lead">Paste the contract address and the site shows it with <b>Copy CA</b> and <b>Buy on pump.fun</b>. Leave it empty to hide that section.</p>
+      <form id="coin-form" novalidate>
+        <label for="ca">Contract address (CA)</label>
+        <input id="ca" type="text" autocomplete="off" spellcheck="false" placeholder="paste the mint address">
+        <label for="symbol">Ticker</label>
+        <input id="symbol" type="text" autocomplete="off" spellcheck="false" placeholder="filled in from DexScreener if left empty" maxlength="17">
+        <div class="row"><button class="btn" type="submit">Save the coin</button></div>
+        <p class="msg" id="coin-msg" role="status" hidden></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Links</h2>
+      <p class="lead">Shown in the top bar. Leave a box empty to hide that link.</p>
+      <form id="links-form" novalidate>
+        <label for="x">X profile</label>
+        <input id="x" type="url" autocomplete="off" placeholder="https://x.com/yourname">
+        <label for="tg">Telegram</label>
+        <input id="tg" type="url" autocomplete="off" placeholder="https://t.me/yourgroup">
+        <div class="row"><button class="btn" type="submit">Save the links</button></div>
+        <p class="msg" id="links-msg" role="status" hidden></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Banner</h2>
+      <p class="lead">One line across the top of every page, for news like a launch. Up to 140 characters.</p>
+      <form id="banner-form" novalidate>
+        <label for="banner">Text</label>
+        <input id="banner" type="text" autocomplete="off" maxlength="140" placeholder="e.g. $PWRAP is live on pump.fun">
+        <label for="banner-link">Link (optional)</label>
+        <input id="banner-link" type="url" autocomplete="off" placeholder="https://">
+        <div class="row"><button class="btn" type="submit">Save the banner</button><button class="btn ghost" type="button" id="banner-clear">Remove the banner</button></div>
+        <p class="msg" id="banner-msg" role="status" hidden></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Pause wrapping</h2>
+      <p class="lead">Stops new wallet reads, so no more Helius credits get spent, for example near the end of the month. Wraps already in visitors’ browsers and pages Vercel has kept still open. Visitors see a short notice.</p>
+      <div class="switch"><span class="state" id="pause-state">Wrapping is on</span><button class="btn warn" type="button" id="pause-btn">Pause wrapping</button></div>
+      <p class="msg" id="pause-msg" role="status" hidden></p>
+    </section>
+
+    <section class="card">
+      <h2>Numbers</h2>
+      <p class="lead">Counted by the site since the database was connected. Helius credits are an estimate from what the server asked for; Helius’s own dashboard has the exact figure.</p>
+      <div class="grid" id="stats"></div>
+    </section>
+
+    <section class="card">
+      <h2>Leaderboard</h2>
+      <p class="lead" id="board-lead">Wallets get on the board when someone ranks them; the site reads every year itself, so the numbers can’t be faked. Take one off here and it stays off.</p>
+      <form id="hide-form" novalidate>
+        <label for="hide-wallet">Take a wallet off the board</label>
+        <div class="row tight"><input id="hide-wallet" type="text" autocomplete="off" spellcheck="false" placeholder="wallet address"><button class="btn warn" type="submit">Take it off</button></div>
+        <p class="msg" id="hide-msg" role="status" hidden></p>
+      </form>
+      <ul class="hidden-list" id="hidden-list"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Checks</h2>
+      <p class="lead">Asks Helius and the database whether they answer. Uses a few Helius credits.</p>
+      <div class="row"><button class="btn" type="button" id="check-btn">Run the checks</button></div>
+      <div class="out" id="check-out" hidden></div>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var API = String((window.PW_ADMIN || {}).api || '').trim().replace(/\/+$/, '');
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /\.vercel\.app$/.test(location.hostname)) API = '';
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var nf = new Intl.NumberFormat('en-US'), int = function (n) { return nf.format(Math.round(n || 0)); };
+  var trim = function (s) { return s.replace(/\.0+$/, ''); };
+  var usd = function (n) { return n == null ? '?' : n >= 1e6 ? '$' + trim((n / 1e6).toFixed(2)) + 'M' : n >= 1e3 ? '$' + trim((n / 1e3).toFixed(1)) + 'K' : '$' + int(n); };
+  var pass = '', state = null;
+
+  var WORDS = {
+    wrong_password: 'That isn’t the password.',
+    no_store: 'Connect a database first: see Setup at the top of this page.',
+    offline: 'Couldn’t reach the server. Check the Vercel link at the top of admin.html.',
+  };
+  async function call(method, body) {
+    var r;
+    try {
+      r = await fetch(API + '/api/admin', { method: method, cache: 'no-store',
+        headers: Object.assign({ authorization: 'Bearer ' + pass }, body ? { 'content-type': 'application/json' } : {}),
+        body: body ? JSON.stringify(body) : undefined });
+    } catch (_) { throw Object.assign(new Error(WORDS.offline), { code: 'offline' }); }
+    var j = null;
+    try { j = await r.json(); } catch (_) {}
+    if (!r.ok) {
+      var code = j && j.error;
+      throw Object.assign(new Error(WORDS[code] || (j && j.message) || ('The server answered ' + r.status + '.')), { code: code, field: j && j.field });
+    }
+    return j;
+  }
+  function say(el, text, bad) { el.textContent = text; el.className = 'msg' + (bad ? ' bad' : ''); el.hidden = false; }
+
+  function paint(o) {
+    state = o;
+    var s = o.settings || {}, setup = o.setup || {};
+    $('#ca').value = s.ca || ''; $('#symbol').value = s.symbol || '';
+    $('#x').value = s.x || ''; $('#tg').value = s.telegram || '';
+    $('#banner').value = s.banner || ''; $('#banner-link').value = s.bannerLink || '';
+    $('#pause-state').textContent = s.paused ? 'Wrapping is paused' : 'Wrapping is on';
+    $('#pause-state').className = 'state' + (s.paused ? ' off' : '');
+    $('#pause-btn').textContent = s.paused ? 'Turn wrapping back on' : 'Pause wrapping';
+    $('#pause-btn').className = 'btn' + (s.paused ? '' : ' warn');
+
+    var item = function (ok, title, text) { return '<li><span class="dot ' + ok + '"></span><div><b>' + esc(title) + '</b><span>' + text + '</span></div></li>'; };
+    $('#setup').innerHTML =
+      item('ok', 'Password', 'Signed in with <code>ADMIN_PASSWORD</code>.') +
+      item(setup.store ? 'ok' : 'no', 'Database', setup.store ? 'Connected. Settings, counters and the leaderboard are on.' :
+        'Not connected. In Vercel open <b>Integrations</b>, then <b>Browse Marketplace</b>, then <b>Upstash</b>, and <b>Install</b> it: pick Redis and the free plan, then <b>Create</b>. Then <b>Connect Project</b>, choose this project, and redeploy. Until then the leaderboard is off and nothing here can be saved.') +
+      item(setup.helius ? (setup.heliusKeyLooks === 'ok' ? 'ok' : 'maybe') : 'no', 'Helius key', setup.helius ? (setup.heliusKeyLooks === 'ok' ? '<code>HELIUS_API_KEY</code> is set.' : '<code>HELIUS_API_KEY</code> is set but doesn’t look like a Helius key. Run the checks below.') : '<code>HELIUS_API_KEY</code> is missing, so no wallet can be read.') +
+      item(setup.allowedOrigins && setup.allowedOrigins.length ? 'ok' : 'maybe', 'Only your site may use the server',
+        setup.allowedOrigins && setup.allowedOrigins.length ? 'Allowed: ' + setup.allowedOrigins.map(esc).join(', ') + '.' :
+        'Not limited yet: any website can make your server spend Helius credits. Add <code>ALLOWED_ORIGINS</code> in Vercel with <code>https://pumpwrapped.site,https://www.pumpwrapped.site</code>, then redeploy.');
+
+    var st = o.stats;
+    var box = function (v, label) { return '<div class="stat"><b>' + v + '</b><span>' + esc(label) + '</span></div>'; };
+    $('#stats').innerHTML = !st ? '<p class="note">Connect the database to start counting.</p>' :
+      box(int(st.wraps.today), 'wraps today') + box(int(st.wraps.week), 'wraps, last 7 days') + box(int(st.wraps.month), 'wraps, last 30 days') +
+      box(int(st.fights.month), 'fights, last 30 days') + box(int(st.ranked.month), 'leaderboard adds, 30 days') +
+      box(int(st.credits.today), 'Helius credits today') + box(int(st.credits.month), 'Helius credits, 30 days');
+
+    var b = o.board;
+    $('#board-lead').textContent = (b ? int(b.count) + ' wallets on the board. ' : '') + 'Wallets get on the board when someone ranks them; the site reads every year itself, so the numbers can’t be faked. Take one off here and it stays off.';
+    $('#hidden-list').innerHTML = b && b.hidden.length ? b.hidden.map(function (w) {
+      return '<li><span>' + esc(w) + '</span><button class="btn ghost" type="button" data-unhide="' + esc(w) + '">Put back</button></li>';
+    }).join('') : '';
+  }
+
+  async function signIn(e) {
+    e.preventDefault();
+    var m = $('#login-msg'); m.hidden = true;
+    pass = $('#pw').value;
+    if (!pass) { say(m, 'Type the password.', true); return; }
+    try {
+      paint(await call('GET'));
+      $('#login').hidden = true; $('#panel').hidden = false; $('#signout').hidden = false; $('#pw').value = '';
+    } catch (err) { pass = ''; say(m, err.message, true); }
+  }
+  $('#login-form').addEventListener('submit', signIn);
+  $('#signout').addEventListener('click', function () {
+    pass = ''; state = null;
+    $('#panel').hidden = true; $('#login').hidden = false; $('#signout').hidden = true; $('#pw').focus();
+  });
+
+  // Saves some of the settings; shows what happened next to the form.
+  async function save(fields, msgEl, done) {
+    try {
+      var r = await call('POST', Object.assign({ action: 'settings' }, fields));
+      state.settings = r.settings; paint(state);
+      say(msgEl, done(r));
+    } catch (err) { say(msgEl, err.message, true); }
+  }
+  $('#coin-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    save({ ca: $('#ca').value.trim(), symbol: $('#symbol').value.trim() }, $('#coin-msg'), function (r) {
+      if (!r.settings.ca) return 'Saved. The coin section is hidden.';
+      var c = r.coin;
+      if (c && c.found) return 'Saved. DexScreener knows it: ' + (c.name || '?') + ' ($' + (c.symbol || '?') + '), market cap ' + usd(c.mcap) + '. The site shows it within a minute.';
+      if (c && !c.found) return 'Saved. DexScreener doesn’t list this address yet, which is normal right after launch. Check it’s right before you share the site.';
+      return 'Saved. The site shows it within a minute.';
+    });
+  });
+  $('#links-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    save({ x: $('#x').value.trim(), telegram: $('#tg').value.trim() }, $('#links-msg'), function () { return 'Saved. The site shows the change within a minute.'; });
+  });
+  $('#banner-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    save({ banner: $('#banner').value.trim(), bannerLink: $('#banner-link').value.trim() }, $('#banner-msg'), function (r) {
+      return r.settings.banner ? 'Saved. The banner shows within a minute.' : 'Saved. No banner.';
+    });
+  });
+  $('#banner-clear').addEventListener('click', function () {
+    save({ banner: '', bannerLink: '' }, $('#banner-msg'), function () { return 'Banner removed. It’s gone from the site within a minute.'; });
+  });
+  $('#pause-btn').addEventListener('click', function () {
+    var pausing = !(state && state.settings && state.settings.paused);
+    save({ paused: pausing }, $('#pause-msg'), function () {
+      return pausing ? 'Paused. New reads stop within a minute.' : 'Wrapping is back on.';
+    });
+  });
+  $('#hide-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var w = $('#hide-wallet').value.trim(), m = $('#hide-msg');
+    try { var r = await call('POST', { action: 'hide', wallet: w }); state.board = r.board; paint(state); $('#hide-wallet').value = ''; say(m, 'Taken off. It drops off the public board within two minutes.'); }
+    catch (err) { say(m, err.message, true); }
+  });
+  $('#hidden-list').addEventListener('click', async function (e) {
+    var b = e.target.closest('[data-unhide]');
+    if (!b) return;
+    try { var r = await call('POST', { action: 'unhide', wallet: b.dataset.unhide }); state.board = r.board; paint(state); say($('#hide-msg'), 'Put back. It can be ranked again.'); }
+    catch (err) { say($('#hide-msg'), err.message, true); }
+  });
+  $('#check-btn').addEventListener('click', async function () {
+    var btn = this, out = $('#check-out');
+    btn.disabled = true; btn.textContent = 'Checking…';
+    try {
+      var r = await call('POST', { action: 'check' });
+      var lines = ['Database: ' + r.store];
+      if (r.heliusSays && typeof r.heliusSays === 'object') Object.keys(r.heliusSays).forEach(function (k) { lines.push('Helius at ' + k + ': ' + r.heliusSays[k]); });
+      else lines.push('Helius: ' + r.heliusSays);
+      if (r.fastReading) lines.push('Fast reading: ' + r.fastReading);
+      if (r.fastReadingOut) lines.push('Spam filter: ' + r.fastReadingOut);
+      out.textContent = lines.join('\n');
+    } catch (err) { out.textContent = err.message; }
+    out.hidden = false; btn.disabled = false; btn.textContent = 'Run the checks';
+  });
+})();
+</script>
+</body>
+</html>

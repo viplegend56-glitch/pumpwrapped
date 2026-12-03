@@ -8,6 +8,8 @@
 
 const { send, cors, WALLET_RE } = require('../lib/http');
 const { fetchTrades, cleanKey } = require('../lib/helius');
+const settings = require('../lib/settings');
+const stats = require('../lib/stats');
 
 const YEAR = Number(process.env.WRAPPED_YEAR) || 2026;
 const PER_CALL = Math.max(100, Math.min(1000, Number(process.env.TRADES_PER_CALL) || 1000));
@@ -27,10 +29,12 @@ module.exports = async function handler(req, res) {
 
   const key = cleanKey(process.env.HELIUS_API_KEY);
   if (!key) return send(res, 500, { error: 'no_helius_key' });
+  if ((await settings.get()).paused) return send(res, 503, { error: 'paused' });   // switched off from the dev page
 
   const page = await fetchTrades(wallet, { from, to, token, key, limit: PER_CALL, mode });
   if (page.unavailable) return send(res, 501, { error: 'trades_unavailable', detail: page.detail });
   if (page.error) return send(res, page.error === 'helius_busy' ? 429 : 502, { error: page.error, detail: page.detail });
+  await stats.bump('credits', stats.tradeCredits(page.scanned));
 
   // A window that has already ended never changes, so its pages sit in the CDN for 30 days and
   // the next person to wrap the same wallet spends no Helius credits on them. (The page sends a

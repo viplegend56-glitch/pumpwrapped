@@ -48,6 +48,9 @@ global.fetch = async (url, opts) => {
   if (url.includes('/users/ghost')) return json({ message: 'not found' }, 404);
   if (url.includes('/users/blocked') || url.includes('/profile/blocked')) return json({ message: 'forbidden' }, 403);
   if (url.includes('/users/pageonly')) return json({ message: 'forbidden' }, 403);      // the API refuses, the page answers
+  // typed in the wrong capitals: the API refuses, and the page has no user in it but names them properly in its title
+  if (url.includes('/users/PAGEonly')) return json({ message: 'forbidden' }, 403);
+  if (url.includes('/profile/PAGEonly')) return { ok: true, status: 200, text: async () => '<html><head><title>pageonly | Pump</title></head>' + 'x'.repeat(30000) + '</html>' };
   if (url.includes('/profile/pageonly')) return { ok: true, status: 200, text: async () => PAGE };
   if (url.includes('/profile/')) return { ok: true, status: 200, text: async () => '<html>' + 'x'.repeat(30000) + '</html>' };   // a profile page with no user in it
   if (url.includes('/users/')) return json({ address: WALLET, username: 'tester', profile_image: 'https://img.example/a.png', followers: 12, following: 3 });
@@ -56,6 +59,7 @@ global.fetch = async (url, opts) => {
   if (url.includes('/balance/summary/')) return json({ success: true, data: { total_value: 7899.76, native_balance: 102.9, sol_price: 71.67, token_count: 36 } });
   if (url.includes('/candles/')) {
     const q = new URL(url).searchParams; const c = (t, high, close) => ({ openTimeMs: t * 1000, open: String(close), high: String(high), low: String(close), close: String(close) });
+    if (url.includes('WICKpump')) return json({ candles: q.get('res') === '1h' ? [c(T - 1800, 0.0011, 0.001), c(T + 1800, 0.5, 0.0012), c(T + 5400, 0.002, 0.0015)] : [], hasOlder: false });
     if (q.get('res') === '1h') return json({ candles: [c(T - 1800, 0.0011, 0.001), c(T + 1800, 0.004, 0.003)], hasOlder: true });
     return json({ candles: [c(T - 86400 * 3, 0.5, 0.0004), c(T + 86400, 0.009, 0.002)], hasOlder: false });
   }
@@ -323,4 +327,21 @@ test('trades: a coin bought with dollars carries the dollar amount, and mode=out
   assert.deepEqual(rpcCalls[n].params[1].filters.tokenTransfer, { direction: 'out' });
   assert.equal(rpcCalls[n].params[1].commitment, 'finalized');
   assert.equal(rpcCalls[n].params[1].filters.tokenAccounts, 'balanceChanged');
+});
+
+test('profile: a username typed in the wrong capitals is still found', async () => {
+  const before = calls.length;
+  const who = await require('../lib/pump').resolveUser('PAGEonly');
+  assert.equal(who.wallet, WALLET);
+  assert.equal(who.username, 'pageonly');                                 // shown the way pump.fun spells it
+  assert.ok(calls.slice(before).some((u) => u.endsWith('/profile/PAGEonly')));
+  assert.ok(calls.slice(before).some((u) => u.endsWith('/profile/pageonly')));
+  // a name nobody has is still "not found": its page just repeats what was typed
+  assert.equal((await call(require('../api/profile'), { query: { user: 'NobodyHere' } })).status, 404);
+});
+
+test('tokens: one absurd candle high counts as at most three times where the candle opened or closed', async () => {
+  const pump = require('../lib/pump');
+  const rows = await pump.peaksFor('WICKpump', [T]);
+  assert.deepEqual(rows, [[T, 0.001, 0.0036]]);                           // 3 x 0.0012, not the 0.5 wick
 });
