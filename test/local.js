@@ -11,7 +11,7 @@ const path = require('path');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = path.join(__dirname, '..');
-const ROUTES = { '/api/profile': require('../api/profile'), '/api/txs': require('../api/txs'), '/api/tokens': require('../api/tokens'), '/api/health': require('../api/health') };
+const ROUTES = { '/api/profile': require('../api/profile'), '/api/txs': require('../api/txs'), '/api/tokens': require('../api/tokens'), '/api/health': require('../api/health'), '/api/trades': require('../api/trades') };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
   '.woff': 'font/woff', '.woff2': 'font/woff2' };

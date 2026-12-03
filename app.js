@@ -80,24 +80,58 @@
   }
   function cacheSet(W) { try { localStorage.setItem(cacheKey(W.wallet), JSON.stringify({ v: 1, at: Date.now(), W: W })); } catch (_) {} }
 
-  // Username -> wallet -> transactions -> prices -> finished wrap.
-  async function getWrap(input, progress, token) {
-    progress({ stage: 'Finding your wallet' });
-    var profile = await api('/api/profile?user=' + encodeURIComponent(input.trim()));
-    var cached = cacheGet(profile.wallet);
-    if (cached) return cached;
-
-    var items = [], scanned = 0, before = '', capped = false, misses = 0;
-    for (;;) {
+  // One API call, retried a few times when Helius is busy.
+  async function patient(path, token) {
+    for (var misses = 0; ; ) {
       if (token.cancelled) throw fail('cancelled');
-      var page;
-      try {
-        page = await api('/api/txs?wallet=' + profile.wallet + (before ? '&before=' + before : ''));
-        misses = 0;
-      } catch (err) {
+      try { return await api(path); }
+      catch (err) {
         if ((err.code === 'helius_busy' || err.code === 'helius_error' || err.code === 'server_down') && ++misses <= 3) { await wait(1200 * misses); continue; }
         throw err;
       }
+    }
+  }
+
+  // The fast way: the year as twelve months, four at a time, newest first, 1,000 transactions
+  // per call. A tenth of the Helius credits of the slow way, and several times quicker.
+  var fastOff = false;
+  async function readFast(wallet, progress, token) {
+    var now = Math.floor(Date.now() / 1000), months = [];
+    for (var m = 11; m >= 0; m--) {
+      var from = Date.UTC(C.year, m, 1) / 1000, to = Date.UTC(C.year, m + 1, 1) / 1000;
+      if (from <= now) months.push({ from: from, to: Math.min(to, now + 60) });
+    }
+    var items = [], scanned = 0, capped = false, PAGE_CAP = Math.max(1, Math.ceil(C.maxTx / 1000));
+    var readMonth = async function (w) {
+      var out = { items: [], partial: false }, next = '';
+      for (var page = 0; ; page++) {
+        var r = await patient('/api/trades?wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (next ? '&token=' + encodeURIComponent(next) : ''), token);
+        out.items = out.items.concat(r.items);
+        scanned += r.scanned;
+        progress({ count: scanned, stage: 'Reading the chain' });
+        if (r.done || !r.next) break;
+        if (page + 1 >= PAGE_CAP || scanned >= C.maxTx) { out.partial = true; break; }   // newest part of this month only
+        next = r.next;
+      }
+      return out;
+    };
+    progress({ stage: 'Reading the chain' });
+    for (var i = 0; i < months.length && !capped; i += 4) {
+      var batch = await Promise.all(months.slice(i, i + 4).map(readMonth));
+      for (var j = 0; j < batch.length; j++) {
+        items = items.concat(batch[j].items);
+        if (batch[j].partial) { capped = true; break; }          // keep no month older than a cut-off one: no holes
+      }
+      if (scanned >= C.maxTx && i + 4 < months.length) capped = true;
+    }
+    return { items: items, scanned: scanned, capped: capped };
+  }
+
+  // The slow way: the enhanced-transactions API, 100 per page, one page after another.
+  async function readSlow(wallet, progress, token) {
+    var items = [], scanned = 0, before = '', capped = false;
+    for (;;) {
+      var page = await patient('/api/txs?wallet=' + wallet + (before ? '&before=' + before : ''), token);
       items = items.concat(page.items);
       scanned += page.scanned;
       progress({ count: scanned, stage: 'Reading the chain' });
@@ -106,6 +140,25 @@
       before = page.next;
       if (scanned >= C.maxTx) { capped = true; break; }
     }
+    return { items: items, scanned: scanned, capped: capped };
+  }
+
+  // Username -> wallet -> transactions -> prices -> finished wrap.
+  async function getWrap(input, progress, token) {
+    progress({ stage: 'Finding your wallet' });
+    var profile = await api('/api/profile?user=' + encodeURIComponent(input.trim()));
+    var cached = cacheGet(profile.wallet);
+    if (cached) return cached;
+
+    var read;
+    try { read = fastOff ? null : await readFast(profile.wallet, progress, token); }
+    catch (err) {
+      // The server can't read the fast way (older server, or the Helius plan doesn't have it): read the slow way.
+      if (err.code !== 'trades_unavailable' && err.code !== 'no_api') throw err;
+      fastOff = true;
+    }
+    if (!read) read = await readSlow(profile.wallet, progress, token);
+    var items = read.items, scanned = read.scanned, capped = read.capped;
 
     var agg = E.aggregate(items, { year: C.year });
     if (!(agg.totals.buys + agg.totals.sells)) throw fail('empty');
@@ -582,10 +635,27 @@
   }
   function setUrl(query) { try { history.replaceState(null, '', location.pathname + (query || '') + '#battle'); } catch (_) {} }
   function resetArena() {
+    stopFx();
     $('#battle-result').hidden = true; $('#battle-form').hidden = false; $('.arena-head').hidden = false; $('#battle-err').hidden = true;
+  }
+  // The reveal: both players slam in, then the board scores itself one stat at a time, the
+  // numbers at the top counting up as each stat lands. A click skips to the end.
+  var fx = { timers: [], finish: null };
+  function stopFx() { fx.timers.forEach(clearTimeout); fx.timers = []; fx.finish = null; var c = $('#battle-clash'); if (c) c.hidden = true; }
+  function confetti(board, side) {
+    var box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+    var colors = ['var(--pink)', 'var(--yellow)', 'var(--mint)', 'var(--ink)', 'var(--pink-deep)'], html = '';
+    for (var i = 0; i < 46; i++) {
+      var x = side === 0 ? 4 + Math.random() * 46 : side === 1 ? 50 + Math.random() * 46 : 8 + Math.random() * 84;
+      html += '<i style="left:' + x.toFixed(1) + '%;background:' + colors[i % colors.length] + ';--dx:' + (Math.random() * 160 - 80).toFixed(0) + 'px;--r:' + (Math.random() * 900 - 450).toFixed(0) +
+        'deg;animation-delay:' + (Math.random() * 0.35).toFixed(2) + 's;animation-duration:' + (1.5 + Math.random() * 1.1).toFixed(2) + 's' + (i % 3 ? '' : ';border-radius:50%') + '"></i>';
+    }
+    box.innerHTML = html; board.appendChild(box);
+    setTimeout(function () { box.remove(); }, 3200);
   }
   function showVersus(A, B) {
     var F = scoreFight(A, B), a = F.names[0], b = F.names[1];
+    stopFx();
     var list = F.rows.map(function (r, i) {
       return '<li style="--i:' + i + '"><span class="v l' + (r.win === 0 ? ' win' : '') + '">' + r.a + '</span>' +
         '<span class="k">' + r.label + '</span><span class="v r' + (r.win === 1 ? ' win' : '') + '">' + r.b + '</span></li>';
@@ -593,9 +663,9 @@
     var board = $('#battle-result');
     board.innerHTML =
       '<div class="board-top">' +
-        '<div class="side">' + avatarHtml(A, 'a') + '<b>' + esc(a) + '</b></div>' +
-        '<div class="score" aria-label="Score ' + F.score[0] + ' to ' + F.score[1] + '"><b>' + F.score[0] + '</b><i aria-hidden="true"></i><b>' + F.score[1] + '</b></div>' +
-        '<div class="side r"><b>' + esc(b) + '</b>' + avatarHtml(B, 'b') + '</div>' +
+        '<div class="side" data-side="0">' + avatarHtml(A, 'a') + '<b>' + esc(a) + '</b></div>' +
+        '<div class="score" aria-label="Score ' + F.score[0] + ' to ' + F.score[1] + '"><b data-score="0">' + F.score[0] + '</b><i aria-hidden="true"></i><b data-score="1">' + F.score[1] + '</b></div>' +
+        '<div class="side r" data-side="1"><b>' + esc(b) + '</b>' + avatarHtml(B, 'b') + '</div>' +
       '</div>' +
       '<ul class="rows">' + list + '</ul>' +
       '<p class="verdict">' + esc(F.verdict) + '</p>' +
@@ -609,12 +679,55 @@
     setUrl(F.query);                                               // the address now reopens this exact fight
     if (document.body.dataset.view !== 'battle') route();
     $('#battle-form').hidden = true; $('.arena-head').hidden = true; $('#battle-err').hidden = true;
-    board.hidden = false;
-    board.classList.remove('enter'); void board.offsetWidth; board.classList.add('enter');
     window.scrollTo(0, 0);
-    board.setAttribute('tabindex', '-1'); board.focus({ preventScroll: true });
+
+    var scoreEls = $$('[data-score]', board), rows = $$('.rows li', board), sides = $$('[data-side]', board);
+    var settle = function (party) {                                // the finished board
+      stopFx();
+      board.hidden = false; board.classList.remove('live'); board.classList.add('done');
+      rows.forEach(function (li) { li.classList.add('show'); });
+      scoreEls[0].textContent = F.score[0]; scoreEls[1].textContent = F.score[1];
+      if (F.winner >= 0) { sides[F.winner].classList.add('won'); sides[1 - F.winner].classList.add('lost'); }
+      if (party && F.winner >= 0) confetti(board, F.winner);
+      board.setAttribute('tabindex', '-1'); board.focus({ preventScroll: true });
+    };
+    board.classList.remove('live', 'done', 'enter');
+    if (reduceMotion) { settle(false); return F; }
+
+    // 1. the clash
+    var clash = $('#battle-clash');
+    clash.innerHTML = '<div class="cl a">' + avatarHtml(A, 'a') + '<b>' + esc(a) + '</b></div><div class="vs-burst" aria-hidden="true"><span>VS</span></div>' +
+      '<div class="cl b">' + avatarHtml(B, 'b') + '<b>' + esc(b) + '</b></div>';
+    board.hidden = true; clash.hidden = false;
+    clash.classList.remove('go', 'out'); void clash.offsetWidth; clash.classList.add('go');
+    var later = function (ms, fn) { fx.timers.push(setTimeout(fn, ms)); };
+    fx.finish = function () { settle(true); };
+    later(1250, function () { clash.classList.add('out'); });
+    // 2. the board, one stat at a time
+    later(1550, function () {
+      clash.hidden = true;
+      scoreEls[0].textContent = '0'; scoreEls[1].textContent = '0';
+      board.classList.add('live'); board.hidden = false;
+      var live = [0, 0], STEP = 430;
+      F.rows.forEach(function (r, i) {
+        later(350 + i * STEP, function () {
+          rows[i].classList.add('show');
+          if (r.win >= 0) {
+            later(170, function () {
+              live[r.win]++; var el = scoreEls[r.win];
+              el.textContent = live[r.win]; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+            });
+          }
+        });
+      });
+      // 3. the verdict
+      later(350 + F.rows.length * STEP + 350, function () { settle(true); });
+    });
     return F;
   }
+  // A click or a key during the reveal jumps to the result.
+  document.addEventListener('click', function (e) { if (fx.finish && e.target.closest('#battle-clash,#battle-result')) fx.finish(); });
+  document.addEventListener('keydown', function (e) { if (fx.finish && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); fx.finish(); } });
 
   // Both years, one after the other. Errors say which player they are about.
   async function fight(one, two) {

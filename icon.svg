@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pump Wrapped">
-  <rect width="64" height="64" rx="14" fill="#1B1464"/>
+  <rect width="64" height="64" rx="14" fill="#19C29B"/>
   <g transform="translate(32 32) scale(.8) translate(-32 -32)"><g transform="rotate(-8 32 34)" stroke="#1B1464" stroke-width="2.8" stroke-linejoin="round">
     <rect x="27" y="3.5" width="27" height="38" rx="4" transform="rotate(17 40 22)" fill="#FFF8FB"/>
     <polygon points="15,9.5 19.3,12.5 23.5,9.5 27.8,12.5 32,9.5 36.3,12.5 40.5,9.5 44.8,12.5 49,9.5 49,57.5 44.8,54.5 40.5,57.5 36.3,54.5 32,57.5 27.8,54.5 23.5,57.5 19.3,54.5 15,57.5" fill="#FFE14A"/>
     <path d="M15.6 18.6H48.4" stroke-width="2" stroke-dasharray="3.2 2.6" fill="none"/>
-    <g stroke="none"><path transform="translate(17 43.8) scale(0.0176)" d="M680 -462V-449Q680 -385 652.0 -333.0Q624 -281 574.0 -251.5Q524 -222 460 -222H295V0H74V-688H460Q524 -688 574.0 -658.5Q624 -629 652.0 -577.5Q680 -526 680 -462ZM295 -383H386Q421 -383 438.5 -401.0Q456 -419 456 -450V-458Q456 -490 438.5 -507.5Q421 -525 386 -525H295Z" fill="#1B1464"/><path transform="translate(29.4 43.8) scale(0.0176)" d="M591 0 502 -419H498L409 0H166L5 -688H235L314 -298H318L396 -688H614L697 -298H701L775 -688H995L834 0Z" fill="#1B1464"/></g>
-    <path d="M22 49.4H42" stroke="#E9408C" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <path d="M15.6 49H48.4" stroke-width="2" stroke-dasharray="3.2 2.6" fill="none"/>
   </g></g>
 </svg>

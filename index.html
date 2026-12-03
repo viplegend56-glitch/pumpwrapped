@@ -303,6 +303,43 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
 .rows .v.win{background:var(--yellow);font-weight:800}
 .board .verdict{font-family:var(--display);font-size:2.1rem;line-height:1.05;margin:1.3rem 0 1.1rem}
 .board .row{display:flex;flex-wrap:wrap;gap:.6rem}
+/* the reveal: clash, then one stat at a time, then the verdict */
+.board{position:relative;overflow:hidden}
+.clash{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:1.4rem;max-width:56rem;margin:3.5rem auto 0;cursor:pointer}
+.cl{border-radius:24px;padding:1.6rem 1.2rem 1.5rem;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:.9rem;text-align:center;min-width:0}
+.cl.a{background:var(--pink);transform:rotate(-3deg)} .cl.b{background:var(--mint);transform:rotate(3deg)}
+.cl .ava{width:104px;height:104px;font-size:2.8rem;border-width:4px;background:var(--paper)}
+.cl b{font-family:var(--display);font-weight:400;font-size:clamp(1.3rem,3.4vw,2.2rem);line-height:1.05;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clash .vs-burst{grid-area:auto;width:150px} .clash .vs-burst span{font-size:3.2rem}
+@keyframes slamL{0%{opacity:0;transform:translateX(-120%) rotate(-16deg)}70%{opacity:1;transform:translateX(5%) rotate(-1deg)}100%{transform:rotate(-3deg)}}
+@keyframes slamR{0%{opacity:0;transform:translateX(120%) rotate(16deg)}70%{opacity:1;transform:translateX(-5%) rotate(1deg)}100%{transform:rotate(3deg)}}
+@keyframes vsIn{0%{opacity:0;transform:scale(3) rotate(40deg)}60%{opacity:1;transform:scale(.85) rotate(-14deg)}100%{transform:rotate(-8deg)}}
+@keyframes shake{20%{transform:translate(-7px,3px)}40%{transform:translate(6px,-4px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+@keyframes clashOut{to{opacity:0;transform:scale(.86)}}
+.clash.go .cl.a{animation:slamL .55s cubic-bezier(.3,.9,.3,1) both}
+.clash.go .cl.b{animation:slamR .55s cubic-bezier(.3,.9,.3,1) both}
+.clash.go .vs-burst{animation:vsIn .45s .42s cubic-bezier(.2,1.4,.4,1) both}
+.clash.go{animation:shake .4s .5s}
+.clash.out{animation:clashOut .28s ease-in both}
+.board.live{animation:rise .4s both}
+.board.live .rows li{opacity:0;transform:translateY(16px)}
+.board.live .rows li.show{opacity:1;transform:none;transition:opacity .22s,transform .38s cubic-bezier(.2,1.4,.4,1)}
+.board.live .rows .v.win{background:transparent}
+.board.live .rows li.show .v.win{animation:pillPop .5s .12s both}
+@keyframes pillPop{0%{background:transparent;transform:scale(.7)}55%{background:var(--yellow);transform:scale(1.22)}100%{background:var(--yellow);transform:none}}
+.score b{display:inline-block;min-width:1ch;text-align:center}
+.score b.bump{animation:bump .4s}
+@keyframes bump{35%{transform:scale(1.5) rotate(-6deg);color:var(--pink-deep)}}
+.board.live .verdict,.board.live .row{visibility:hidden}
+.board.done .verdict{animation:stamp .55s cubic-bezier(.2,1.3,.4,1) both;transform-origin:left center}
+@keyframes stamp{0%{opacity:0;transform:scale(1.9) rotate(-5deg)}60%{opacity:1;transform:scale(.96) rotate(1deg)}}
+.board.done .row{animation:rise .4s .35s both}
+.side{transition:opacity .4s}
+.board.done .side.lost{opacity:.5}
+.board.done .side.won .ava{box-shadow:0 0 0 4px var(--yellow);animation:bump .5s}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:-14px;width:10px;height:14px;border-radius:2px;animation:fall linear both}
+@keyframes fall{to{transform:translate(var(--dx),640px) rotate(var(--r));opacity:.9}}
 
 /* ---- motion ---- */
 @keyframes fade{from{opacity:0}}
@@ -365,9 +402,6 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
   .arena.enter .p2{animation:fromR .6s .1s cubic-bezier(.2,1.2,.3,1) both}
   .arena.enter .vs-burst{animation:punch .6s .45s both}
   .arena.enter .fight-btn{animation:rise .5s .6s both}
-  .board.enter .score{animation:punch .6s .1s both}
-  .board.enter .rows li{animation:rise .45s both;animation-delay:calc(.2s + var(--i,0) * .08s)}
-  .board.enter .verdict{animation:punch .6s .95s both}
 }
 @keyframes glint{from{background-position:100% 0}to{background-position:0 0}}
 
@@ -408,6 +442,10 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
   .rows .k{font-size:.78rem}
   .rows .v{font-size:.84rem;padding:.2rem .45rem}
   .board .verdict{font-size:1.6rem}
+  .clash{grid-template-columns:1fr;gap:.6rem;margin-top:1.5rem}
+  .clash .vs-burst{justify-self:center;width:92px;margin:-1.4rem 0;z-index:1} .clash .vs-burst span{font-size:2rem}
+  .cl{padding:1.1rem 1rem;flex-direction:row;justify-content:center}
+  .cl .ava{width:64px;height:64px;font-size:1.8rem}
   .card-peek{font-size:.8rem;padding:.65rem .8rem;transform:rotate(7deg) translate(3%,-15%)}
   .card-peek b{font-size:1.1rem}
   .frame{border-radius:0;width:100vw;height:100dvh}
@@ -432,7 +470,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
 
 <div class="inner">
   <header class="top">
-    <a class="brand" href="#year"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-8 32 34)" stroke="#1B1464" stroke-width="2.8" stroke-linejoin="round"><rect x="27" y="3.5" width="27" height="38" rx="4" transform="rotate(17 40 22)" fill="#FFF8FB"/><polygon points="15,9.5 19.3,12.5 23.5,9.5 27.8,12.5 32,9.5 36.3,12.5 40.5,9.5 44.8,12.5 49,9.5 49,57.5 44.8,54.5 40.5,57.5 36.3,54.5 32,57.5 27.8,54.5 23.5,57.5 19.3,54.5 15,57.5" fill="#FFE14A"/><path d="M15.6 18.6H48.4" stroke-width="2" stroke-dasharray="3.2 2.6" fill="none"/><g stroke="none"><path transform="translate(17 43.8) scale(0.0176)" d="M680 -462V-449Q680 -385 652.0 -333.0Q624 -281 574.0 -251.5Q524 -222 460 -222H295V0H74V-688H460Q524 -688 574.0 -658.5Q624 -629 652.0 -577.5Q680 -526 680 -462ZM295 -383H386Q421 -383 438.5 -401.0Q456 -419 456 -450V-458Q456 -490 438.5 -507.5Q421 -525 386 -525H295Z" fill="#1B1464"/><path transform="translate(29.4 43.8) scale(0.0176)" d="M591 0 502 -419H498L409 0H166L5 -688H235L314 -298H318L396 -688H614L697 -298H701L775 -688H995L834 0Z" fill="#1B1464"/></g><path d="M22 49.4H42" stroke="#E9408C" stroke-width="3" stroke-linecap="round" fill="none"/></g></svg><span data-brand>Pump Wrapped</span></a>
+    <a class="brand" href="#year"><svg viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-8 32 34)" stroke="#1B1464" stroke-width="2.8" stroke-linejoin="round"><rect x="27" y="3.5" width="27" height="38" rx="4" transform="rotate(17 40 22)" fill="#FFF8FB"/><polygon points="15,9.5 19.3,12.5 23.5,9.5 27.8,12.5 32,9.5 36.3,12.5 40.5,9.5 44.8,12.5 49,9.5 49,57.5 44.8,54.5 40.5,57.5 36.3,54.5 32,57.5 27.8,54.5 23.5,57.5 19.3,54.5 15,57.5" fill="#FFE14A"/><path d="M15.6 18.6H48.4" stroke-width="2" stroke-dasharray="3.2 2.6" fill="none"/><path d="M15.6 49H48.4" stroke-width="2" stroke-dasharray="3.2 2.6" fill="none"/></g></svg><span data-brand>Pump Wrapped</span></a>
     <nav class="tabs-top" aria-label="Pages">
       <a href="#year" data-view="year" aria-current="page">Your year</a>
       <a href="#battle" data-view="battle">Battle</a>
@@ -550,6 +588,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
       <button class="btn fight-btn" type="submit">Fight</button>
     </form>
     <p class="err" id="battle-err" role="alert" hidden></p>
+    <div class="clash" id="battle-clash" hidden></div>
     <div class="board" id="battle-result" aria-live="polite" hidden></div>
   </div>
 </main>

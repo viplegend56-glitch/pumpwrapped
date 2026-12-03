@@ -15,12 +15,31 @@ const buy = (i) => ({ signature: SIG(i), timestamp: T - i, fee: 5000, feePayer: 
     { account: 'ata', nativeBalanceChange: 0, tokenBalanceChanges: [{ userAccount: WALLET, tokenAccount: 'ata', mint: MINT, rawTokenAmount: { tokenAmount: '25000000000', decimals: 6 } }] },
   ] });
 
+// pump.fun's profile page carries the user record as JSON with escaped quotes.
+const PAGE = '<html>' + 'x'.repeat(30000) + '<script>self.__next_f.push([1,"{\\"serverUser\\":{\\"address\\":\\"' + WALLET +
+  '\\",\\"userId\\":\\"abc\\",\\"username\\":\\"pageonly\\",\\"profile_image\\":\\"https://img.example/p.webp\\",\\"following\\":0,\\"followers\\":33,\\"bio\\":null,\\"x_username\\":null,\\"canonical_svm_wallet\\":\\"' + WALLET + '\\"}}"])</script></html>';
 const calls = [];
-global.fetch = async (url) => {
+// The same buy as getTransactionsForAddress returns it: raw balances before and after.
+const rawBuy = (i, t) => ({ slot: 1000 + i, blockTime: t, transaction: { signatures: [SIG(i)], message: { accountKeys: [WALLET, 'ata', 'pool'] } },
+  meta: { err: null, fee: 5000, preBalances: [3000000000, 0, 9], postBalances: [1999995000, 0, 9], loadedAddresses: { writable: [], readonly: [] },
+    preTokenBalances: [], postTokenBalances: [{ accountIndex: 1, mint: MINT, owner: WALLET, uiTokenAmount: { amount: '25000000000', decimals: 6, uiAmountString: '25000' } }] } });
+const rpcCalls = [];
+global.__fastOff = false;
+global.fetch = async (url, opts) => {
   url = String(url); calls.push(url);
   const json = (data, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(data) });
+  if (opts && opts.method === 'POST' && /helius-rpc\.com\/\?api-key=/.test(url)) {
+    const body = JSON.parse(opts.body); rpcCalls.push(body);
+    if (global.__fastOff) return json({ jsonrpc: '2.0', id: 'pw', error: { code: -32601, message: 'Method not found' } });
+    const o = body.params[1];
+    if (!o.paginationToken) return json({ jsonrpc: '2.0', id: 'pw', result: { data: [rawBuy(1, T - 10), rawBuy(2, T - 20), Object.assign(rawBuy(3, T - 30), { meta: Object.assign({}, rawBuy(3, 0).meta, { err: { InstructionError: [0, 'Custom'] } }) })], paginationToken: '1000:7' } });
+    return json({ jsonrpc: '2.0', id: 'pw', result: { data: [rawBuy(4, T - 40)], paginationToken: null } });
+  }
   if (url.includes('/users/ghost')) return json({ message: 'not found' }, 404);
-  if (url.includes('/users/blocked')) return json({ message: 'forbidden' }, 403);
+  if (url.includes('/users/blocked') || url.includes('/profile/blocked')) return json({ message: 'forbidden' }, 403);
+  if (url.includes('/users/pageonly')) return json({ message: 'forbidden' }, 403);      // the API refuses, the page answers
+  if (url.includes('/profile/pageonly')) return { ok: true, status: 200, text: async () => PAGE };
+  if (url.includes('/profile/')) return { ok: true, status: 200, text: async () => '<html>' + 'x'.repeat(30000) + '</html>' };   // a profile page with no user in it
   if (url.includes('/users/')) return json({ address: WALLET, username: 'tester', profile_image: 'https://img.example/a.png', followers: 12, following: 3 });
   if (url.includes('user-created-coins') && global.__reject100 && url.includes('limit=100')) return json({ message: ['limit must not be greater than 50'] }, 400);
   if (url.includes('user-created-coins')) return json({ coins: [{ mint: MINT, name: 'Mine', symbol: 'MINE', created_timestamp: T * 1000, complete: true, usd_market_cap: 90000, ath_market_cap: 400000 }], count: 1 });
@@ -156,7 +175,31 @@ test('profile: a refused pump.fun lookup says so, and a wallet still works witho
   const r = await call(profile, { query: { user: 'blocked' } });
   assert.equal(r.status, 502);
   assert.equal(r.body.error, 'pump_blocked');
-  assert.equal(calls.slice(before).filter((u) => u.includes('/users/blocked')).length, 2);   // site-style, then a plain request
+  assert.equal(calls.slice(before).filter((u) => u.includes('/users/blocked')).length, 2);   // the API: site-style, then a plain request
+  assert.equal(calls.slice(before).filter((u) => u.includes('/profile/blocked')).length, 2);  // then the profile page, both ways
+});
+
+test('profile: when the API refuses, the wallet comes from the public profile page instead', async () => {
+  const profile = require('../api/profile');
+  const r = await call(profile, { query: { user: 'pageonly' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.wallet, WALLET);
+  assert.equal(r.body.username, 'pageonly');
+  assert.equal(r.body.followers, 33);
+  assert.equal(r.body.avatar, 'https://img.example/p.webp');
+  // the way that worked goes first next time: one request, straight to the page
+  const before = calls.length;
+  await call(profile, { query: { user: 'pageonly', raw: '1' } });
+  assert.equal(calls.slice(before).filter((u) => u.includes('pageonly')).length, 1);
+  // and a name the page doesn't know is "not found", not "blocked"
+  assert.equal((await call(profile, { query: { user: 'nobodyhere' } })).status, 404);
+});
+
+test('health?lookup=name: shows what every way of finding the wallet answered', async () => {
+  const r = await call(require('../api/health'), { query: { lookup: 'pageonly' } });
+  assert.deepEqual(Object.keys(r.body.lookup), ['api', 'api-plain', 'page', 'page-plain']);
+  assert.equal(r.body.lookup.api.answered, 403);
+  assert.equal(r.body.lookup.page.foundWallet, true);
 });
 
 test('helius key: spaces, quotes or the whole RPC link all come down to the bare key', () => {
@@ -174,4 +217,48 @@ test('health?check=1: asks Helius with the key and reports the answer per addres
   assert.equal(r.body.heliusWorks, true);
   assert.equal(Object.keys(r.body.heliusSays).length, 3);
   assert.equal(JSON.stringify(r.body).includes('test-key'), false);
+});
+
+test('trades (the fast way): one page of a time window, reduced to the same records as txs', async () => {
+  const trades = require('../api/trades');
+  const from = Math.floor(Date.UTC(2026, 4, 1) / 1000), to = Math.floor(Date.UTC(2026, 6, 1) / 1000);
+  const r = await call(trades, { query: { wallet: WALLET, from: String(from), to: String(to) } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.scanned, 3);
+  assert.equal(r.body.next, '1000:7');
+  assert.equal(r.body.done, false);
+  // identical to what the slow way makes of the same buy
+  assert.deepEqual(r.body.items[0], { s: SIG(1), t: T - 10, l: -1.000005, f: 0.000005, k: [[MINT, 25000]] });
+  assert.deepEqual(r.body.items[2], { s: SIG(3), t: T - 30, l: -0.000005, f: 0.000005, k: [], e: 1 });   // a failed one: just the fee
+  const sent = rpcCalls[rpcCalls.length - 1];
+  assert.equal(sent.method, 'getTransactionsForAddress');
+  assert.deepEqual(sent.params[1].filters.blockTime, { gte: from, lt: to });
+  assert.equal(sent.params[1].limit, 1000);
+  assert.equal(sent.params[1].transactionDetails, 'full');
+  assert.match(r.headers['cache-control'], /s-maxage=86400/);           // a finished window is cached
+  const two = await call(trades, { query: { wallet: WALLET, from: String(from), to: String(to), token: '1000:7' } });
+  assert.equal(two.body.done, true);
+  assert.equal(two.body.items.length, 1);
+  assert.equal((await call(trades, { query: { wallet: WALLET, token: 'nope' } })).status, 400);
+  assert.equal((await call(trades, { query: { wallet: 'x' } })).status, 400);
+});
+
+test('trades: a key that can\u2019t use the fast way gets a clear "use the other way" answer', async () => {
+  global.__fastOff = true;
+  const r = await call(require('../api/trades'), { query: { wallet: WALLET } });
+  global.__fastOff = false;
+  assert.equal(r.status, 501);
+  assert.equal(r.body.error, 'trades_unavailable');
+});
+
+test('reduceRaw: looked-up addresses, wrapped SOL and other people\u2019s balances', () => {
+  const { reduceRaw } = require('../lib/helius');
+  const WSOL = 'So11111111111111111111111111111111111111112';
+  // a sell where the wallet is not the fee payer and sits among the looked-up addresses
+  const e = { blockTime: T, transaction: { signatures: ['sigX'], message: { accountKeys: ['payer', 'prog'] } },
+    meta: { err: null, fee: 5000, preBalances: [1e9, 1, 2e9], postBalances: [1e9 - 5000, 1, 2.5e9], loadedAddresses: { writable: [WALLET], readonly: [] },
+      preTokenBalances: [{ mint: MINT, owner: WALLET, uiTokenAmount: { uiAmountString: '1000' } }, { mint: MINT, owner: 'someone', uiTokenAmount: { uiAmountString: '5' } }, { mint: WSOL, owner: WALLET, uiTokenAmount: { uiAmountString: '0.25' } }],
+      postTokenBalances: [{ mint: MINT, owner: 'someone', uiTokenAmount: { uiAmountString: '1005' } }, { mint: WSOL, owner: WALLET, uiTokenAmount: { uiAmountString: '0' } }] } };
+  assert.deepEqual(reduceRaw(e, WALLET), { s: 'sigX', t: T, l: 0.25, f: 0, k: [[MINT, -1000]] });   // +0.5 SOL, wrapped SOL down 0.25
+  assert.equal(reduceRaw({ transaction: { signatures: ['s'], message: { accountKeys: ['other'] } }, meta: { err: null, fee: 5000, preBalances: [1], postBalances: [1] } }, WALLET), null);
 });
