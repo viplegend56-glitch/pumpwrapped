@@ -62,7 +62,7 @@ If your domain already shows this README or the site, this part is done.
 
 Out of the box, any website can call your Vercel server, which spends your Helius credits. To limit it to your site, add `ALLOWED_ORIGINS` in Vercel with your addresses separated by commas, for example `https://yourdomain.xyz,https://www.yourdomain.xyz`, then redeploy. Scripts outside a browser can still call it; this stops other websites from using it.
 
-To update the site later, upload the changed files the same way. GitHub Pages and Vercel put each commit live in about a minute.
+To update the site later, upload the changed files the same way. GitHub Pages and Vercel put each commit live in about a minute. A browser that already had the site open can keep the old page for up to ten minutes: press Ctrl+Shift+R (Cmd+Shift+R on a Mac) to get the new one. The `?v=` number after `app.js` and `engine.js` at the bottom of `index.html` makes browsers fetch new scripts; raise it whenever those files change.
 
 ## Settings in index.html
 
@@ -93,7 +93,7 @@ The site explains every number under **How we count**. In short: realized profit
 
 ## Cost and speed
 
-A wallet is read the fast way first: Helius's `getTransactionsForAddress`, up to 1,000 transactions per call, at 10 credits per 100 transactions. The page asks for the year as twelve months, four at a time, so a 20,000-transaction wallet is about 20 calls and 2,000 credits, and takes seconds. An empty wallet costs about 120 credits (twelve empty months at the 10-credit minimum).
+A wallet is read the fast way first: Helius's `getTransactionsForAddress`, up to 1,000 transactions per call, at 10 credits per 100 transactions. The page asks for the year as twelve months, and cuts a busy month into four stretches read side by side (six calls at once at most), so a 20,000-transaction wallet is about 25 calls and 2,000 credits, and takes seconds. An empty wallet costs about 120 credits (twelve empty months at the 10-credit minimum).
 
 If the Helius key can't use that method, the page falls back by itself to the old way: the Enhanced Transactions API, 100 transactions per request at 100 credits each, one page after another. The same 20,000-transaction wallet is then 200 requests and 20,000 credits. `/api/health?check=1` on your Vercel link shows which one you're getting: `"fastReading":"works"`.
 

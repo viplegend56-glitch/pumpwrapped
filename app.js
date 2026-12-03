@@ -92,8 +92,10 @@
     }
   }
 
-  // The fast way: the year as twelve months, four at a time, newest first, 1,000 transactions
-  // per call. A tenth of the Helius credits of the slow way, and several times quicker.
+  // The fast way: the year as twelve months, newest first, 1,000 transactions per call. A month
+  // with more than one page is cut into four stretches that are read side by side, so a busy
+  // wallet doesn't wait on one long queue. At most six calls run at once. A tenth of the Helius
+  // credits of the slow way.
   var fastOff = false;
   async function readFast(wallet, progress, token) {
     var now = Math.floor(Date.now() / 1000), months = [];
@@ -101,28 +103,46 @@
       var from = Date.UTC(C.year, m, 1) / 1000, to = Date.UTC(C.year, m + 1, 1) / 1000;
       if (from <= now) months.push({ from: from, to: Math.min(to, now + 60) });
     }
-    var items = [], scanned = 0, capped = false, PAGE_CAP = Math.max(1, Math.ceil(C.maxTx / 1000));
-    var readMonth = async function (w) {
+    var items = [], scanned = 0, capped = false;
+    var running = 0, waiting = [];
+    var gate = function (job) {                                    // at most six calls in flight
+      return new Promise(function (ok, no) {
+        var run = function () { running++; job().then(ok, no).then(function () { running--; if (waiting.length) waiting.shift()(); }); };
+        if (running < 6) run(); else waiting.push(run);
+      });
+    };
+    var full = function () { return scanned >= C.maxTx; };
+    // One stretch of time, newest first. -> { items, partial } (partial = stopped at the read limit)
+    var readSpan = async function (w, depth) {
       var out = { items: [], partial: false }, next = '';
-      for (var page = 0; ; page++) {
-        var r = await patient('/api/trades?wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (next ? '&token=' + encodeURIComponent(next) : ''), token);
+      for (;;) {
+        var r = await gate(function () {
+          return patient('/api/trades?wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (next ? '&token=' + encodeURIComponent(next) : ''), token);
+        });
         out.items = out.items.concat(r.items);
         scanned += r.scanned;
         progress({ count: scanned, stage: 'Reading the chain' });
-        if (r.done || !r.next) break;
-        if (page + 1 >= PAGE_CAP || scanned >= C.maxTx) { out.partial = true; break; }   // newest part of this month only
+        if (r.done || !r.next) return out;
+        if (full()) { out.partial = true; return out; }
+        // More to come. Split what's left of the stretch in four and read the parts together.
+        if (!next && depth < 2 && r.tail && r.tail - w.from > 4 * 3600) {
+          var step = Math.ceil((r.tail + 1 - w.from) / 4), parts = [];
+          for (var k = 0; k < 4; k++) parts.push({ from: w.from + k * step, to: Math.min(w.from + (k + 1) * step, r.tail + 1) });
+          var got = await Promise.all(parts.filter(function (x) { return x.to > x.from; }).map(function (x) { return readSpan(x, depth + 1); }));
+          got.forEach(function (g) { out.items = out.items.concat(g.items); if (g.partial) out.partial = true; });
+          return out;
+        }
         next = r.next;
       }
-      return out;
     };
     progress({ stage: 'Reading the chain' });
     for (var i = 0; i < months.length && !capped; i += 4) {
-      var batch = await Promise.all(months.slice(i, i + 4).map(readMonth));
+      var batch = await Promise.all(months.slice(i, i + 4).map(function (w) { return readSpan(w, 0); }));
       for (var j = 0; j < batch.length; j++) {
         items = items.concat(batch[j].items);
-        if (batch[j].partial) { capped = true; break; }          // keep no month older than a cut-off one: no holes
+        if (batch[j].partial) { capped = true; break; }          // keep no month older than a cut-off one
       }
-      if (scanned >= C.maxTx && i + 4 < months.length) capped = true;
+      if (full() && i + 4 < months.length) capped = true;
     }
     return { items: items, scanned: scanned, capped: capped };
   }

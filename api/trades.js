@@ -32,6 +32,6 @@ module.exports = async function handler(req, res) {
 
   // A window that has already ended never changes, so its pages can sit in the CDN.
   const closed = to <= Math.floor(Date.now() / 1000) - 600;
-  send(res, 200, { year: YEAR, items: page.items, scanned: page.scanned, next: page.next, done: !page.next },
+  send(res, 200, { year: YEAR, items: page.items, scanned: page.scanned, next: page.next, tail: page.tail, done: !page.next },
     closed ? 's-maxage=86400, stale-while-revalidate=604800' : 's-maxage=120');
 };
