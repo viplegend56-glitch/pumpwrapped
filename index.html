@@ -72,7 +72,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* X, last in the tabs. Shows once the X link is set on the dev page. */
 .tabs-top a.x-tab{display:inline-grid;place-items:center;width:2.3rem;height:2.3rem;padding:0;border-radius:50%;background:var(--ink);color:var(--paper);margin-left:.15rem;transition:transform .15s}
 .tabs-top a.x-tab[hidden]{display:none}
-.tabs-top a.x-tab span{font:700 1.3rem/1 "Segoe UI Symbol","Cambria Math","STIX Two Math","Noto Sans Math","Apple Symbols","DejaVu Sans",sans-serif}
+.tabs-top a.x-tab span{font:400 1.3rem/1 "Segoe UI Symbol","Cambria Math","STIX Two Math","Noto Sans Math","Apple Symbols","DejaVu Sans",sans-serif}
 .tabs-top a.x-tab:hover{background:var(--ink);transform:rotate(-10deg) scale(1.06)}
 
 /* hero */
@@ -91,8 +91,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rip .two > span{clip-path:polygon(0 100%,100% 100%,100% 0,95.00% .16em,90.00% 0,85.00% .16em,80.00% 0,75.00% .16em,70.00% 0,65.00% .16em,60.00% 0,55.00% .16em,50.00% 0,45.00% .16em,40.00% 0,35.00% .16em,30.00% 0,25.00% .16em,20.00% 0,15.00% .16em,10.00% 0,5.00% .16em,0.00% 0)}
 @keyframes ripOne{0%{transform:rotate(0) translateY(.14em)}100%{transform:rotate(-3deg)}}
 @keyframes ripTwo{0%{transform:rotate(0) translate(0,-.12em)}100%{transform:rotate(1.6deg) translate(.45em,-.04em)}}
-/* The coin's address, a sticker floating under the headline. A click copies all of it. Until the
-   dev page has one, it says it's coming. */
+/* The coin's address, a sticker at an angle under the headline (like the torn strips above it). A
+   click copies all of it. Until the dev page has one, it says it's coming. */
 .ca-float{margin-top:2.2rem;width:max-content;max-width:100%}
 .ca-stick{display:inline-flex;align-items:center;gap:.6rem;max-width:100%;padding:.5rem .75rem .5rem .5rem;border:3px solid var(--ink);border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 5px 0 var(--ink);font:700 1rem/1.15 var(--body);text-align:left;cursor:pointer;transform:rotate(-1.5deg);transition:transform .15s,background .15s}
 .ca-stick b{flex:none;font:400 1rem/1 var(--display);background:var(--ink);color:var(--yellow);padding:.34rem .55rem .38rem;border-radius:10px}
@@ -103,7 +103,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ca-stick.copied{background:var(--yellow)}
 .ca-stick:disabled{cursor:default;border-style:dashed;box-shadow:none;background:rgba(255,255,255,.4);font-weight:600}
 .ca-stick:disabled .cp{display:none}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
 form{margin-top:1.9rem;max-width:34rem}
 label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .field{display:flex;align-items:center;background:var(--paper);border:3px solid var(--ink);border-radius:999px;padding:.35rem .35rem .35rem 1.1rem;gap:.3rem}
@@ -161,8 +161,6 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .battle{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:.8rem;align-items:center;max-width:56rem;margin:0}
 .battle .field{padding:.25rem .25rem .25rem 1rem}
 .battle .vs{font-family:var(--display);font-size:1.6rem}
-.coin-block{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center}
-.ca{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95rem;background:var(--paper);color:var(--ink);border-radius:12px;padding:.8rem 1rem;word-break:break-all;flex:1 1 20rem}
 
 /* what's in the pack: face-down cards instead of a list */
 .peek-row{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.1rem}
@@ -183,7 +181,6 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 footer{background:var(--deep);color:var(--paper);padding:1.6rem 0 1.9rem;font-size:.95rem}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:.6rem 1.5rem;flex-wrap:wrap}
 .foot-brand{font-family:var(--display);font-size:1.2rem;color:var(--yellow)}
-.foot p{opacity:.85}
 @keyframes nudge{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
 .field.nudge{animation:nudge .36s ease}
 
@@ -751,7 +748,6 @@ body:not(.lb-on) [data-lb]{display:none}
   .hero h1{animation:rise .7s .05s both}
   .rip .one{animation:ripOne .75s .45s cubic-bezier(.3,1.5,.5,1) both}
   .rip .two{animation:ripTwo .75s .45s cubic-bezier(.3,1.5,.5,1) both}
-  .ca-float{animation:bob 4.4s 1.4s ease-in-out infinite}
   .hero form{animation:rise .6s .32s both}
   .pack-wrap{animation:punch .85s .25s both}
   .pack{animation:wiggle 5.5s 1.2s ease-in-out infinite}
@@ -963,17 +959,6 @@ body:not(.lb-on) [data-lb]{display:none}
   </div>
 </section>
 
-<section class="band-sec b-ink on-dark" id="coin" hidden>
-  <div class="inner">
-    <h2 id="coin-title">The coin</h2>
-    <div class="coin-block">
-      <code class="ca" id="ca"></code>
-      <button class="btn alt" type="button" id="copy-ca">Copy CA</button>
-      <a class="btn ghost" id="buy-link" target="_blank" rel="noopener">Buy on pump.fun</a>
-    </div>
-  </div>
-</section>
-
 
 </div>
 
@@ -1059,7 +1044,6 @@ body:not(.lb-on) [data-lb]{display:none}
 <footer class="on-dark">
   <div class="inner foot">
     <span class="foot-brand" data-brand>Pump Wrapped</span>
-    <p>An unofficial fan tool. Not affiliated with pump.fun. Not financial advice.</p>
   </div>
 </footer>
 
@@ -1114,9 +1098,9 @@ body:not(.lb-on) [data-lb]{display:none}
 </div>
 
 <!-- The ?v= number changes with every release, so browsers fetch the new scripts straight away. -->
-<script src="engine.js?v=1.14.0"></script>
-<script src="reader.js?v=1.14.0"></script>
-<script src="fight.js?v=1.14.0"></script>
-<script src="app.js?v=1.14.0"></script>
+<script src="engine.js?v=1.15.0"></script>
+<script src="reader.js?v=1.15.0"></script>
+<script src="fight.js?v=1.15.0"></script>
+<script src="app.js?v=1.15.0"></script>
 </body>
 </html>

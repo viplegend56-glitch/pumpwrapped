@@ -2,7 +2,7 @@
 
 Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. The **Battle** page (`/#battle`, a tab in the top bar) puts wallets' years against each other (1v1, 2v2, or three or four players each on their own), scores them, and makes a card and a link to share. The **Leaderboard** ranks every wallet wrapped on the site, and every fight. Read-only: no wallet connect, nothing to sign.
 
-This is an unofficial fan tool, not affiliated with pump.fun. The footer and the link preview (its picture and its description) say so. Keep those lines: the name has "Pump" in it and the site shows a coin, so without them people could take it for pump.fun's own.
+This is an unofficial fan tool, not affiliated with pump.fun. The link preview (its picture and its description) says so.
 
 The pages are plain files that GitHub Pages serves at your domain. The `api` folder runs on Vercel and reads wallets for the pages. Both come from this one repository.
 
@@ -78,7 +78,7 @@ Both need a small database. Without one the site works as before, and the Leader
 
 On the dev page:
 
-- **The coin.** Paste the CA; the ticker fills itself in from DexScreener, and the page says what DexScreener knows about the address, so you can see it's the right coin before anyone else does. Within a minute the address floats under the headline (all of it on a computer, the ends on a phone; a click copies it) and the coin section appears further down. Empty the box to hide them again; under the headline it then says **CA coming soon**.
+- **The coin.** Paste the CA; the ticker fills itself in from DexScreener, and the page says what DexScreener knows about the address, so you can see it's the right coin before anyone else does. Within a minute the address shows under the headline (all of it on a computer, the ends on a phone; a click copies it). Empty the box and it says **CA coming soon** there instead.
 - **X link and banner.** The X link puts an X button at the end of the tabs at the top; empty, there's no button. The banner is one line across the top of every page, with a link if you like.
 - **Pause wrapping.** Stops new wallet reads, so no more Helius credits get spent. Pages Vercel has already kept still open.
 - **Numbers.** Wraps, fights and leaderboard adds, and an estimate of the Helius credits the server spent (Helius's dashboard has the exact figure).
@@ -105,7 +105,7 @@ To update the site later, upload the changed files the same way. GitHub Pages an
 | `brand`, `year` | The name and year shown everywhere, including the share card |
 | `site` | Your address for the share text. Set to `https://pumpwrapped.site` |
 | `xUrl` | Shows the X button at the end of the tabs |
-| `coin.ca`, `coin.symbol` | Paste a contract address to show it under the headline and in the coin block with **Copy CA** and **Buy on pump.fun** |
+| `coin.ca`, `coin.symbol` | Paste a contract address to show it under the headline (a click copies it) |
 | `maxTx`, `maxCoins` | How much of a very active wallet to read (150,000 transactions) and price (2,000 coins) |
 | `reader` | `'out'` (the default) reads only transactions where the wallet sent something: every buy and sell, none of the airdrop spam. `'moves'` reads every transaction that moves the wallet's tokens, about twice as many |
 

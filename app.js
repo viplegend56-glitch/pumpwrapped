@@ -2254,14 +2254,13 @@
   // Brand, year and optional blocks from the config.
   $$('[data-brand]').forEach(function (el) { el.textContent = C.brand; });
   $$('[data-year]').forEach(function (el) { el.textContent = C.year; });
-  // The coin, links and banner: from the settings at the top of index.html, then from the dev page
-  // (/api/config), which wins when it has a value. Nothing shows until there is a real address.
+  // The coin's address, the X link and the banner: from the settings at the top of index.html, then
+  // from the dev page (/api/config), which wins when it has a value. No address is ever made up:
+  // until there's a real one, the sticker under the headline says it's coming.
   var coinCa = '';
   function applyCoin(ca, symbol) {
     if (!ca) return;
-    coinCa = ca; $('#coin').hidden = false; $('#ca').textContent = ca;
-    $('#coin-title').textContent = symbol ? '$' + symbol : 'The coin';
-    $('#buy-link').href = 'https://pump.fun/coin/' + encodeURIComponent(ca);
+    coinCa = ca;
     // the sticker under the headline: all of it on a big screen, the ends on a phone; a click copies it
     var chip = $('#ca-chip');
     chip.disabled = false; paintCa();
@@ -2287,10 +2286,6 @@
     catch (_) { label.textContent = coinCa; }                 // nothing copied: all of it, to copy by hand
     clearTimeout(chip.tm);
     chip.tm = setTimeout(function () { paintCa(); chip.classList.remove('copied'); }, chip.classList.contains('copied') ? 1600 : 8000);
-  });
-  $('#copy-ca').addEventListener('click', async function () {
-    try { await copyText(coinCa); this.textContent = 'Copied'; } catch (_) { this.textContent = 'Select and copy'; }
-    var btn = this; setTimeout(function () { btn.textContent = 'Copy CA'; }, 1800);
   });
   function setLink(sel, url) { var a = $(sel); if (a && /^https:\/\//.test(url || '')) { a.href = url; a.hidden = false; } }
   function showBanner(text, link) {
