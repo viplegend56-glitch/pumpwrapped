@@ -9,11 +9,11 @@
 <meta property="og:url" content="https://pumpwrapped.site/">
 <meta property="og:title" content="Pump Wrapped 2026">
 <meta property="og:description" content="Your year on pump.fun, wrapped into cards you can post. Unofficial fan tool.">
-<meta property="og:image" content="https://pumpwrapped.site/og.png">
+<meta property="og:image" content="https://pumpwrapped.site/og.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://pumpwrapped.site/og.png">
+<meta name="twitter:image" content="https://pumpwrapped.site/og.png?v=3">
 <meta name="theme-color" content="#19C29B">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon.png" type="image/png" sizes="512x512">
@@ -69,12 +69,41 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tabs-top a{text-decoration:none;font-weight:700;font-size:.95rem;padding:.45rem .95rem;border-radius:999px;white-space:nowrap}
 .tabs-top a:hover{background:rgba(255,255,255,.4)}
 .tabs-top a[aria-current=page]{background:var(--ink);color:var(--yellow)}
+/* X, last in the tabs. Shows once the X link is set on the dev page. */
+.tabs-top a.x-tab{display:inline-grid;place-items:center;width:2.3rem;height:2.3rem;padding:0;border-radius:50%;background:var(--ink);color:var(--paper);margin-left:.15rem;transition:transform .15s}
+.tabs-top a.x-tab[hidden]{display:none}
+.tabs-top a.x-tab span{font:700 1.3rem/1 "Segoe UI Symbol","Cambria Math","STIX Two Math","Noto Sans Math","Apple Symbols","DejaVu Sans",sans-serif}
+.tabs-top a.x-tab:hover{background:var(--ink);transform:rotate(-10deg) scale(1.06)}
 
 /* hero */
 .hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:2rem;align-items:center;padding:2.2rem 0 5rem}
 .hero h1{font-size:clamp(3.1rem,8vw,6.5rem);color:var(--ink)}
-.hero h1 span{display:block;white-space:nowrap}
-.lede{font-size:1.25rem;max-width:33ch;margin-top:1.4rem;font-weight:500}
+/* The headline is the wrapper torn in two: each half a strip of paper with a ragged edge where it
+   ripped, an ink outline and a hard shadow. On load the two halves come apart, once. */
+.hero h1.rip{font-size:clamp(2.9rem,7vw,5.8rem);line-height:1;margin-left:-.1em}
+.rip .half{display:block;width:max-content;max-width:100%;
+  filter:drop-shadow(2.5px 0 0 var(--ink)) drop-shadow(-2.5px 0 0 var(--ink)) drop-shadow(0 2.5px 0 var(--ink)) drop-shadow(0 -2.5px 0 var(--ink)) drop-shadow(0 7px 0 var(--ink))}
+.rip .half > span{display:block;white-space:nowrap;background:var(--paper);padding:.08em .3em .2em}
+.rip b{font-weight:400}
+.rip .one{transform:rotate(-3deg)}
+.rip .two{transform:rotate(1.6deg) translate(.45em,-.04em)}
+.rip .one > span{clip-path:polygon(0 0,100% 0,100% 100%,94.44% calc(100% - .16em),88.89% 100%,83.33% calc(100% - .16em),77.78% 100%,72.22% calc(100% - .16em),66.67% 100%,61.11% calc(100% - .16em),55.56% 100%,50.00% calc(100% - .16em),44.44% 100%,38.89% calc(100% - .16em),33.33% 100%,27.78% calc(100% - .16em),22.22% 100%,16.67% calc(100% - .16em),11.11% 100%,5.56% calc(100% - .16em),0.00% 100%)}
+.rip .two > span{clip-path:polygon(0 100%,100% 100%,100% 0,95.00% .16em,90.00% 0,85.00% .16em,80.00% 0,75.00% .16em,70.00% 0,65.00% .16em,60.00% 0,55.00% .16em,50.00% 0,45.00% .16em,40.00% 0,35.00% .16em,30.00% 0,25.00% .16em,20.00% 0,15.00% .16em,10.00% 0,5.00% .16em,0.00% 0)}
+@keyframes ripOne{0%{transform:rotate(0) translateY(.14em)}100%{transform:rotate(-3deg)}}
+@keyframes ripTwo{0%{transform:rotate(0) translate(0,-.12em)}100%{transform:rotate(1.6deg) translate(.45em,-.04em)}}
+/* The coin's address, a sticker floating under the headline. A click copies all of it. Until the
+   dev page has one, it says it's coming. */
+.ca-float{margin-top:2.2rem;width:max-content;max-width:100%}
+.ca-stick{display:inline-flex;align-items:center;gap:.6rem;max-width:100%;padding:.5rem .75rem .5rem .5rem;border:3px solid var(--ink);border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 5px 0 var(--ink);font:700 1rem/1.15 var(--body);text-align:left;cursor:pointer;transform:rotate(-1.5deg);transition:transform .15s,background .15s}
+.ca-stick b{flex:none;font:400 1rem/1 var(--display);background:var(--ink);color:var(--yellow);padding:.34rem .55rem .38rem;border-radius:10px}
+.ca-stick .ca-text{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ca-stick .short{display:none}
+.ca-stick .cp{width:1.15rem;height:1.15rem;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;flex:none}
+.ca-stick:not(:disabled):hover{transform:rotate(-1.5deg) translateY(-2px);box-shadow:0 7px 0 var(--ink)}
+.ca-stick.copied{background:var(--yellow)}
+.ca-stick:disabled{cursor:default;border-style:dashed;box-shadow:none;background:rgba(255,255,255,.4);font-weight:600}
+.ca-stick:disabled .cp{display:none}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 form{margin-top:1.9rem;max-width:34rem}
 label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .field{display:flex;align-items:center;background:var(--paper);border:3px solid var(--ink);border-radius:999px;padding:.35rem .35rem .35rem 1.1rem;gap:.3rem}
@@ -389,6 +418,7 @@ body[data-view=battle],body[data-view=top]{background-color:var(--deep);color:va
 body[data-view=battle] .tabs-top,body[data-view=top] .tabs-top{background:rgba(255,255,255,.1)}
 body[data-view=battle] .tabs-top a:hover,body[data-view=top] .tabs-top a:hover{background:rgba(255,255,255,.12)}
 body[data-view=battle] .tabs-top a[aria-current=page],body[data-view=top] .tabs-top a[aria-current=page]{background:var(--yellow);color:var(--ink)}
+body[data-view=battle] .tabs-top a.x-tab,body[data-view=top] .tabs-top a.x-tab{background:var(--paper);color:var(--ink)}
 body[data-view=battle] :focus-visible,body[data-view=top] :focus-visible{outline-color:var(--yellow)}
 body[data-view=battle] footer,body[data-view=top] footer{border-top:2px solid rgba(255,255,255,.08)}
 .arena{padding:2.2rem 0 5rem;min-height:calc(100dvh - 76px)}
@@ -719,7 +749,9 @@ body:not(.lb-on) [data-lb]{display:none}
 .pause-btn[aria-pressed=true]::before{width:0;height:0;border:0;border-left:14px solid currentColor;border-top:9px solid transparent;border-bottom:9px solid transparent}
 @media (prefers-reduced-motion:no-preference){
   .hero h1{animation:rise .7s .05s both}
-  .hero .lede{animation:rise .6s .2s both}
+  .rip .one{animation:ripOne .75s .45s cubic-bezier(.3,1.5,.5,1) both}
+  .rip .two{animation:ripTwo .75s .45s cubic-bezier(.3,1.5,.5,1) both}
+  .ca-float{animation:bob 4.4s 1.4s ease-in-out infinite}
   .hero form{animation:rise .6s .32s both}
   .pack-wrap{animation:punch .85s .25s both}
   .pack{animation:wiggle 5.5s 1.2s ease-in-out infinite}
@@ -812,6 +844,10 @@ body:not(.lb-on) [data-lb]{display:none}
   .tabs-top .lg{display:none} .tabs-top .sm{display:inline}
   .top{flex-wrap:wrap;row-gap:.65rem;padding-bottom:.6rem}
   .tabs-top{flex:1 1 100%;justify-content:space-between}
+  .tabs-top a.x-tab{width:2.1rem;height:2.1rem} .tabs-top a.x-tab span{font-size:1.15rem}
+  .ca-float{margin-top:1.8rem}
+  .ca-stick{font-size:.95rem}
+  .ca-stick .full{display:none} .ca-stick .short{display:inline}
   .lb-cats{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:.35rem;scrollbar-width:none;margin-inline:-1.25rem;padding-inline:1.25rem}
   .lb-cats button{flex:none}
   .lb-card{padding:.3rem .85rem;border-radius:20px}
@@ -828,6 +864,7 @@ body:not(.lb-on) [data-lb]{display:none}
 @media (prefers-reduced-motion:no-preference){ .bubble.live{animation:breathe 1.6s ease-in-out infinite} }
 @media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important;scroll-behavior:auto!important} .sbg .sc,.sbg .shock{display:none} }
 @media (max-width:640px){ .sbg{display:none} }
+
 </style>
 </head>
 <body class="dots">
@@ -854,8 +891,7 @@ body:not(.lb-on) [data-lb]{display:none}
       <a href="#year" data-view="year" aria-current="page">Your year</a>
       <a href="#battle" data-view="battle">Battle</a>
       <a href="#top" data-view="top" id="top-link" hidden><span class="lg">Leaderboard</span><span class="sm">Top</span></a>
-      <a href="#" id="x-link" target="_blank" rel="noopener" hidden>X</a>
-      <a href="#" id="tg-link" target="_blank" rel="noopener" hidden>TG</a>
+      <a class="x-tab" id="x-link" target="_blank" rel="noopener" aria-label="Follow us on X" title="Follow us on X" hidden><span aria-hidden="true">&#x1D54F;</span></a>
     </nav>
   </header>
 </div>
@@ -864,8 +900,12 @@ body:not(.lb-on) [data-lb]{display:none}
 <div class="inner">
   <main class="hero">
     <div>
-      <h1>Rip open <span>your <b data-year style="font-weight:400">2026</b>.</span></h1>
-      <p class="lede">Paste a wallet address or a pump.fun username. Get every trade, win, rug and fumble from your year, wrapped into cards you can post.</p>
+      <h1 class="rip"><span class="half one"><span>Rip open</span></span> <span class="half two"><span>your <b data-year>2026</b>.</span></span></h1>
+      <div class="ca-float">
+        <button class="ca-stick" id="ca-chip" type="button" disabled aria-label="Contract address: coming soon">
+          <b>CA</b><span class="ca-text" id="ca-text">coming soon</span><svg class="cp" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 3.6V3.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3.5V9A1.5 1.5 0 0 0 4 10.5h.1"/></svg>
+        </button>
+      </div>
       <form id="wrap-form" novalidate>
         <label for="user">Wallet address or pump.fun username</label>
         <div class="field">
@@ -873,7 +913,6 @@ body:not(.lb-on) [data-lb]{display:none}
           <input id="user" name="user" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="wallet or username" maxlength="120">
           <button class="btn" type="submit">Unwrap my year</button>
         </div>
-        <p class="hint">Read-only: nothing to connect or sign. Never paste a seed phrase.<span data-lb> Wrapped wallets show up on the public leaderboard.</span><br>Unofficial fan tool, not made by or affiliated with pump.fun.</p>
         <p class="err" id="form-err" role="alert" hidden></p>
       </form>
     </div>
@@ -1075,9 +1114,9 @@ body:not(.lb-on) [data-lb]{display:none}
 </div>
 
 <!-- The ?v= number changes with every release, so browsers fetch the new scripts straight away. -->
-<script src="engine.js?v=1.11.0"></script>
-<script src="reader.js?v=1.11.0"></script>
-<script src="fight.js?v=1.11.0"></script>
-<script src="app.js?v=1.11.0"></script>
+<script src="engine.js?v=1.14.0"></script>
+<script src="reader.js?v=1.14.0"></script>
+<script src="fight.js?v=1.14.0"></script>
+<script src="app.js?v=1.14.0"></script>
 </body>
 </html>

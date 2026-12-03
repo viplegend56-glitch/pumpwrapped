@@ -97,7 +97,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:rgba(27,
 
     <section class="card">
       <h2>The coin</h2>
-      <p class="lead">Paste the contract address and the site shows it with <b>Copy CA</b> and <b>Buy on pump.fun</b>. Leave it empty to hide that section.</p>
+      <p class="lead">Paste the contract address and the site shows it under the headline, plus a section with <b>Copy CA</b> and <b>Buy on pump.fun</b>. Leave it empty and the headline says <b>CA coming soon</b>.</p>
       <form id="coin-form" novalidate>
         <label for="ca">Contract address (CA)</label>
         <input id="ca" type="text" autocomplete="off" spellcheck="false" placeholder="paste the mint address">
@@ -109,14 +109,12 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:rgba(27,
     </section>
 
     <section class="card">
-      <h2>Links</h2>
-      <p class="lead">Shown in the top bar. Leave a box empty to hide that link.</p>
+      <h2>X link</h2>
+      <p class="lead">The X button at the end of the tabs at the top of the site. Leave it empty to hide the button.</p>
       <form id="links-form" novalidate>
         <label for="x">X profile</label>
         <input id="x" type="url" autocomplete="off" placeholder="https://x.com/yourname">
-        <label for="tg">Telegram</label>
-        <input id="tg" type="url" autocomplete="off" placeholder="https://t.me/yourgroup">
-        <div class="row"><button class="btn" type="submit">Save the links</button></div>
+        <div class="row"><button class="btn" type="submit">Save the link</button></div>
         <p class="msg" id="links-msg" role="status" hidden></p>
       </form>
     </section>
@@ -205,7 +203,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:rgba(27,
     state = o;
     var s = o.settings || {}, setup = o.setup || {};
     $('#ca').value = s.ca || ''; $('#symbol').value = s.symbol || '';
-    $('#x').value = s.x || ''; $('#tg').value = s.telegram || '';
+    $('#x').value = s.x || '';
     $('#banner').value = s.banner || ''; $('#banner-link').value = s.bannerLink || '';
     $('#pause-state').textContent = s.paused ? 'Wrapping is paused' : 'Wrapping is on';
     $('#pause-state').className = 'state' + (s.paused ? ' off' : '');
@@ -273,7 +271,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:rgba(27,
   });
   $('#links-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    save({ x: $('#x').value.trim(), telegram: $('#tg').value.trim() }, $('#links-msg'), function () { return 'Saved. The site shows the change within a minute.'; });
+    save({ x: $('#x').value.trim() }, $('#links-msg'), function () { return 'Saved. The site shows the change within a minute.'; });
   });
   $('#banner-form').addEventListener('submit', function (e) {
     e.preventDefault();

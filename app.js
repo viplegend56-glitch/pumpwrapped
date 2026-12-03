@@ -2262,9 +2262,34 @@
     coinCa = ca; $('#coin').hidden = false; $('#ca').textContent = ca;
     $('#coin-title').textContent = symbol ? '$' + symbol : 'The coin';
     $('#buy-link').href = 'https://pump.fun/coin/' + encodeURIComponent(ca);
+    // the sticker under the headline: all of it on a big screen, the ends on a phone; a click copies it
+    var chip = $('#ca-chip');
+    chip.disabled = false; paintCa();
+    chip.title = 'Copy the contract address';
+    chip.setAttribute('aria-label', 'Copy the contract address' + (symbol ? ' of $' + symbol : '') + ': ' + ca);
   }
+  function paintCa() { $('#ca-text').innerHTML = '<span class="full">' + esc(coinCa) + '</span><span class="short">' + esc(coinCa.slice(0, 6) + '…' + coinCa.slice(-6)) + '</span>'; }
+  // Copy text: the clipboard where the browser allows it, the old way where it doesn't.
+  function copyText(t) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+    return new Promise(function (ok, no) {
+      var ta = document.createElement('textarea'), done = false;
+      ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      try { done = document.execCommand('copy'); } catch (_) {}
+      ta.remove(); if (done) ok(); else no(new Error('copy'));
+    });
+  }
+  $('#ca-chip').addEventListener('click', async function () {
+    var chip = this, label = $('#ca-text');
+    if (!coinCa) return;
+    try { await copyText(coinCa); label.textContent = 'Copied!'; chip.classList.add('copied'); }
+    catch (_) { label.textContent = coinCa; }                 // nothing copied: all of it, to copy by hand
+    clearTimeout(chip.tm);
+    chip.tm = setTimeout(function () { paintCa(); chip.classList.remove('copied'); }, chip.classList.contains('copied') ? 1600 : 8000);
+  });
   $('#copy-ca').addEventListener('click', async function () {
-    try { await navigator.clipboard.writeText(coinCa); this.textContent = 'Copied'; } catch (_) { this.textContent = 'Select and copy'; }
+    try { await copyText(coinCa); this.textContent = 'Copied'; } catch (_) { this.textContent = 'Select and copy'; }
     var btn = this; setTimeout(function () { btn.textContent = 'Copy CA'; }, 1800);
   });
   function setLink(sel, url) { var a = $(sel); if (a && /^https:\/\//.test(url || '')) { a.href = url; a.hidden = false; } }
@@ -2279,7 +2304,7 @@
     var c;
     try { c = await api('/api/config'); } catch (_) { return null; }
     if (c.coin && c.coin.ca) applyCoin(c.coin.ca, c.coin.symbol);
-    if (c.links) { setLink('#x-link', c.links.x); setLink('#tg-link', c.links.telegram); }
+    if (c.links) setLink('#x-link', c.links.x);
     if (c.paused) showBanner('Wrapping is paused for a little while. Saved wraps and shared fights still open.');
     else if (c.banner && c.banner.text) showBanner(c.banner.text, c.banner.link);
     document.body.classList.toggle('lb-on', !!c.leaderboard);

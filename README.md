@@ -2,7 +2,7 @@
 
 Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. The **Battle** page (`/#battle`, a tab in the top bar) puts wallets' years against each other (1v1, 2v2, or three or four players each on their own), scores them, and makes a card and a link to share. The **Leaderboard** ranks every wallet wrapped on the site, and every fight. Read-only: no wallet connect, nothing to sign.
 
-This is an unofficial fan tool, not affiliated with pump.fun. pump.fun has its own Pump Wrapped, so the page says "unofficial" under the search box, in the footer and on the link preview. Keep those lines.
+This is an unofficial fan tool, not affiliated with pump.fun. The footer and the link preview (its picture and its description) say so. Keep those lines: the name has "Pump" in it and the site shows a coin, so without them people could take it for pump.fun's own.
 
 The pages are plain files that GitHub Pages serves at your domain. The `api` folder runs on Vercel and reads wallets for the pages. Both come from this one repository.
 
@@ -25,7 +25,7 @@ Keep every file where it is.
 | `api/config.js`, `api/admin.js`, `api/event.js` | What the dev page sets for the site, the dev page's server side (password protected), and the wrap and fight counters |
 | `api/health.js` | Opens as `/api/health` on your Vercel link: shows the server is running and whether the Helius key is set |
 | `logo.svg`, `icon.svg`, `icon.png` | The logo: on its own, and on a dark tile (the browser tab icon; `icon.png` is 512 px, for your X profile picture) |
-| `og.png` | The picture X and Discord show when someone posts the site's link |
+| `og.png` | The picture X and Discord show when someone posts the site's link. The page asks for `og.png?v=3`: raise the number whenever the picture changes, or Discord and X keep showing the old one |
 | `vercel.json`, `package.json` | Vercel's settings. There's nothing to install |
 | `CNAME` | Your domain. GitHub makes this file when you save the domain under **Settings**, **Pages**. Keep it |
 | `test/` | The tests, a made-up wallet they use (`test/sample.js`), and `test/local.js` for running the site on your own computer. Not used online |
@@ -78,14 +78,14 @@ Both need a small database. Without one the site works as before, and the Leader
 
 On the dev page:
 
-- **The coin.** Paste the CA; the ticker fills itself in from DexScreener, and the page says what DexScreener knows about the address, so you can see it's the right coin before anyone else does. The coin section appears on the site within a minute. Empty the box to hide it again.
-- **Links and banner.** X and Telegram links for the top bar, and one line across the top of every page, with a link if you like.
+- **The coin.** Paste the CA; the ticker fills itself in from DexScreener, and the page says what DexScreener knows about the address, so you can see it's the right coin before anyone else does. Within a minute the address floats under the headline (all of it on a computer, the ends on a phone; a click copies it) and the coin section appears further down. Empty the box to hide them again; under the headline it then says **CA coming soon**.
+- **X link and banner.** The X link puts an X button at the end of the tabs at the top; empty, there's no button. The banner is one line across the top of every page, with a link if you like.
 - **Pause wrapping.** Stops new wallet reads, so no more Helius credits get spent. Pages Vercel has already kept still open.
 - **Numbers.** Wraps, fights and leaderboard adds, and an estimate of the Helius credits the server spent (Helius's dashboard has the exact figure).
 - **Leaderboard.** Take a wallet off the board for good (and put it back).
 - **Checks.** Whether Helius and the database answer.
 
-Every wallet wrapped on the site goes on the board by itself (every player in a fight too), in eight lists: best year, worst year, biggest fumble, biggest win, most aped (coins bought), win rate, most trades and most rugs. The last card of a year and the summary after it say where it landed. The site tells people this under the wallet box, and **Rank it** on the Leaderboard page adds a wallet without the cards.
+Every wallet wrapped on the site goes on the board by itself (every player in a fight too), in eight lists: best year, worst year, biggest fumble, biggest win, most aped (coins bought), win rate, most trades and most rugs. The last card of a year and the summary after it say where it landed. The Leaderboard page says so at the top, and **Rank it** there adds a wallet without the cards.
 
 **Fights** have their own four lists, under **Fights** on the Leaderboard page: most wins, best record (five fights or more), most K.O.s and longest win streak. After a fight the page ranks every player, then sends only the wallets; the server scores the fight itself from its own records of them with the same rules as the page (`fight.js`), and a team fight counts for everyone on the winning and losing side. In a free-for-all the winner gets the win and everyone else a loss; when two or more are level at the top, it's a draw for them and a loss for the rest. The same line-up counts once a day (either way round), so two people can't farm wins off each other, and one address can count 40 fights an hour (`FIGHT_PER_HOUR` in Vercel changes that). The line under a fight's result says whether it counted.
 
@@ -104,8 +104,8 @@ To update the site later, upload the changed files the same way. GitHub Pages an
 | `api` | Your Vercel link. Needed on GitHub Pages, and set to this project's link already |
 | `brand`, `year` | The name and year shown everywhere, including the share card |
 | `site` | Your address for the share text. Set to `https://pumpwrapped.site` |
-| `xUrl` | Shows an X link in the top bar when set |
-| `coin.ca`, `coin.symbol` | Paste a contract address to show the coin block with **Copy CA** and **Buy on pump.fun** |
+| `xUrl` | Shows the X button at the end of the tabs |
+| `coin.ca`, `coin.symbol` | Paste a contract address to show it under the headline and in the coin block with **Copy CA** and **Buy on pump.fun** |
 | `maxTx`, `maxCoins` | How much of a very active wallet to read (150,000 transactions) and price (2,000 coins) |
 | `reader` | `'out'` (the default) reads only transactions where the wallet sent something: every buy and sell, none of the airdrop spam. `'moves'` reads every transaction that moves the wallet's tokens, about twice as many |
 
