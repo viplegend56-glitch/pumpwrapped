@@ -41,7 +41,7 @@ window.PW_CONFIG = {
 :root{
   --pink:#FF6FB1; --pink-deep:#E9408C; --pink-pale:#FFD3E6;
   --ink:#1B1464; --yellow:#FFE14A; --red:#DE2530; --mint:#19C29B; --paper:#FFF8FB;
-  --deep:#0B3A31; --mint-hi:#5CF0C8;   /* green like the logo: mint for the main page, deep green for the dark pages */
+  --deep:#0B3A31; --mint-hi:#5CF0C8; --lilac:#B9A8FF; --peach:#FF9F4A;   /* green like the logo: mint for the main page, deep green for the dark pages */
   --display:"Bagel Fat One","Archivo Black","Arial Black",system-ui,sans-serif;
   --body:"Gabarito","DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --wrap:1120px;
@@ -160,7 +160,7 @@ footer{background:var(--deep);color:var(--paper);padding:1.6rem 0 1.9rem;font-si
 
 /* overlays */
 .overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center}
-#loader{background-color:var(--mint);text-align:center;padding:1.5rem}
+#loader{background-color:var(--mint);color:var(--ink);text-align:center;padding:1.5rem}
 .bubble{--p:0;width:calc(96px + var(--p) * min(46vw,300px));aspect-ratio:1;border-radius:50%;margin:0 auto 2rem;
   background:radial-gradient(circle at 32% 28%,#fff 0 9%,rgba(255,255,255,.55) 10% 16%,transparent 17%),radial-gradient(circle at 60% 65%,#ffb3d6,#ff8cc2 60%,#f65ea5);
   border:4px solid var(--ink);transition:width .6s cubic-bezier(.3,1.4,.5,1)}
@@ -399,6 +399,13 @@ body[data-view=battle] footer,body[data-view=top] footer{border-top:2px solid rg
 .fighter{border-radius:22px;padding:1.3rem 1.3rem 1.5rem;color:var(--ink)}
 .fighter.p1{grid-area:p1;background:var(--pink);transform:rotate(-2deg)}
 .fighter.p2{grid-area:p2;background:var(--mint);transform:rotate(2deg)}
+.fighter.p3{background:var(--peach);transform:rotate(-1.5deg)} .fighter.p4{background:var(--lilac);transform:rotate(1.5deg)}
+.fight[data-sides="3"],.fight[data-sides="4"]{grid-template-areas:none;grid-template-columns:repeat(var(--n),minmax(0,1fr));max-width:72rem}
+.fight[data-sides="3"]{--n:3} .fight[data-sides="4"]{--n:4}
+.fight[data-sides="3"] .fighter,.fight[data-sides="4"] .fighter{grid-area:auto}
+.fight[data-sides="3"] .vs-burst,.fight[data-sides="4"] .vs-burst{display:none}
+.fight[data-sides="3"] .fight-btn,.fight[data-sides="4"] .fight-btn{grid-area:auto;grid-column:1 / -1}
+.fight[data-sides="4"] .fighter label{font-size:1.5rem}
 .fighter label{font-family:var(--display);font-weight:400;font-size:1.8rem;line-height:1;margin-bottom:.9rem}
 .fighter .field{padding:.3rem .3rem .3rem 1rem}
 .fighter .field input{padding:.65rem .2rem}
@@ -418,11 +425,12 @@ body[data-view=battle] footer,body[data-view=top] footer{border-top:2px solid rg
 .ftr .val.in{animation:pillPop .4s both}
 .opens{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-top:1rem;font-weight:700;font-size:.95rem}
 .opens .chip{border:0;font:inherit;font-weight:800;font-size:.9rem;padding:.35rem .8rem;border-radius:999px;color:var(--ink);cursor:pointer;max-width:12rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.opens .chip.a{background:var(--pink)} .opens .chip.b{background:var(--mint)}
+.opens .chip.a{background:var(--pink)} .opens .chip.b{background:var(--mint)} .opens .chip.c{background:var(--peach)} .opens .chip.d{background:var(--lilac)}
 .fnote{font-weight:700;font-size:.92rem;margin:-.4rem 0 1rem;opacity:.8}
 .vs-burst{grid-area:vs;width:124px;aspect-ratio:1;display:grid;place-items:center;background:var(--red);clip-path:polygon(50.0% 0.0%,58.7% 12.0%,71.7% 5.0%,74.3% 19.5%,89.1% 18.8%,85.1% 33.1%,98.7% 38.9%,89.0% 50.0%,98.7% 61.1%,85.1% 66.9%,89.1% 81.2%,74.3% 80.5%,71.7% 95.0%,58.7% 88.0%,50.0% 100.0%,41.3% 88.0%,28.3% 95.0%,25.7% 80.5%,10.9% 81.2%,14.9% 66.9%,1.3% 61.1%,11.0% 50.0%,1.3% 38.9%,14.9% 33.1%,10.9% 18.8%,25.7% 19.5%,28.3% 5.0%,41.3% 12.0%);transform:rotate(-8deg)}
 .vs-burst span{font-family:var(--display);font-size:2.6rem;line-height:1;color:var(--yellow);transform:rotate(8deg)}
 .fight-btn{grid-area:go;justify-self:center;min-width:17rem;font-size:1.3rem;padding:1rem 2rem;background:var(--yellow);color:var(--ink)}
+@media (max-width:900px){ .fight[data-sides="4"]{--n:2} }
 .arena .err{max-width:36rem;margin:1.4rem auto 0;background:var(--paper);color:var(--ink)}
 @keyframes fromL{from{opacity:0;transform:translateX(-70px) rotate(-9deg)}}
 @keyframes fromR{from{opacity:0;transform:translateX(70px) rotate(9deg)}}
@@ -434,7 +442,7 @@ body[data-view=battle] footer,body[data-view=top] footer{border-top:2px solid rg
 .ava{width:52px;height:52px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-family:var(--display);font-size:1.4rem;overflow:hidden;flex:none}
 .ava > *{grid-area:1/1}
 .ava img{width:100%;height:100%;object-fit:cover}
-.ava.a{background:var(--pink)} .ava.b{background:var(--mint)}
+.ava.a{background:var(--pink)} .ava.b{background:var(--mint)} .ava.c{background:var(--peach)} .ava.d{background:var(--lilac)}
 .score{display:flex;align-items:center;gap:.55rem;font-family:var(--display)}
 .score b{font-weight:400;font-size:3.4rem;line-height:1}
 .score i{display:block;width:.95rem;height:.32rem;border-radius:3px;background:currentColor;opacity:.35}
@@ -517,6 +525,49 @@ body:not(.lb-on) [data-lb]{display:none}
 .ring{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:1rem;margin-top:2.6rem;min-height:300px}
 .ftr{position:relative;border-radius:24px;padding:1.4rem 1rem 1.2rem;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:.4rem;text-align:center;min-width:0;transition:transform .16s cubic-bezier(.3,.9,.3,1),background-color .4s}
 .ftr.a{background:var(--pink);transform:rotate(-3deg)} .ftr.b{background:var(--mint);transform:rotate(3deg)}
+.ftr.c{background:var(--peach);transform:rotate(-2deg)} .ftr.d{background:var(--lilac);transform:rotate(2deg)}
+/* three or four on their own: a row of fighters, a health bar and a points badge on each */
+.ffa-top{text-align:center;min-height:6.2rem;transition:opacity .2s}
+.ffa-top.hush{opacity:.1}
+.ffa-top .move .who{display:block;font-size:.6em;line-height:1.15;color:var(--paper);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ffa-top .rnd{display:block;font-family:var(--display);font-weight:400;font-size:1rem;color:var(--yellow)}
+.ffa-top .lbl{display:block;font-weight:700;font-size:1rem;opacity:.8;min-height:1.5em;margin-top:.35rem}
+.ffa-top .move{display:block;font-family:var(--display);font-weight:400;font-size:clamp(1.6rem,3.6vw,2.4rem);line-height:1;color:var(--yellow);margin-top:.25rem;min-height:1em}
+.ffa-top .move.tie{color:var(--paper)}
+.ffa-top .move.go{animation:moveIn .45s cubic-bezier(.2,1.5,.4,1) both}
+.ring.ffa{grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:3.2rem;min-height:0;gap:1.2rem}
+.ring.ffa.n3{--n:3} .ring.ffa.n4{--n:4}
+.ring.ffa .ftr .bar{width:86%;height:16px;border:2.5px solid var(--ink);background:rgba(255,255,255,.55);margin:.3rem 0 .1rem}
+.ring.ffa .ftr .bar .fill{background:var(--ink)} .ring.ffa .ftr .bar .trail{background:var(--red)}
+.ring.ffa .ftr.atk{transform:translateY(-18px) scale(1.06)}
+.ring.ffa .ftr.low .bar .fill{animation:lowHp .55s ease-in-out infinite alternate}
+.ftr .pts{position:absolute;top:-14px;left:-12px;z-index:2;width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--yellow);border:3px solid var(--paper);display:grid;place-items:center;font-family:var(--display);font-size:1.3rem;line-height:1}
+.ftr .pts.bump{animation:bump .4s}
+.ftr .place{position:absolute;bottom:-17px;left:50%;z-index:2;padding:.2rem .7rem;border-radius:999px;background:var(--paper);color:var(--ink);border:3px solid var(--ink);font-family:var(--display);font-size:1rem;line-height:1.1;white-space:nowrap;opacity:0;transform:translateX(-50%) scale(.4);transition:opacity .25s,transform .45s cubic-bezier(.2,1.6,.4,1)}
+.fstage.done .ftr .place{opacity:1;transform:translateX(-50%) rotate(-4deg)}
+.fstage.wide{max-width:68rem}
+.ring.ffa.n4 .ftr .nm{font-size:clamp(1rem,1.8vw,1.3rem)}
+.ring.ffa .ftr.champ{animation:none;transform:translateY(-10px) rotate(-1deg)}
+.ring.ffa .ftr.down{transform:rotate(-7deg) translateY(10px)} .ring.ffa .ftr.b.down,.ring.ffa .ftr.d.down{transform:rotate(7deg) translateY(10px)}
+.ftr .val.bad{background:var(--red);color:var(--paper)}
+.fstage.go .ring.ffa .ftr{animation:ffaIn .55s cubic-bezier(.3,.9,.3,1) both;animation-delay:calc(var(--i,0) * .09s)}
+@keyframes ffaIn{0%{opacity:0;transform:translateY(-70px) scale(.55) rotate(-12deg)}70%{opacity:1}}
+/* the free-for-all scorecard */
+.board.ffa .podium{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(var(--n),minmax(0,1fr));align-items:end;gap:.4rem;padding-bottom:.8rem;border-bottom:3px solid var(--ink)}
+.podium .pod-k{font-family:var(--display);font-size:1.35rem;line-height:1.05;align-self:center}
+.podium .pl{display:flex;flex-direction:column;align-items:center;gap:.25rem;text-align:center;min-width:0;padding:.5rem .3rem;border-radius:16px}
+.podium .pl.first{background:var(--yellow)}
+.podium .pl .ava{width:46px;height:46px;font-size:1.2rem}
+.podium .pl b{font-family:var(--display);font-weight:400;font-size:1.05rem;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podium .pl small{font-weight:700;font-size:.82rem;opacity:.75}
+.podium .pl .pos{font-family:var(--display);font-size:1.5rem;line-height:1}
+.frows{list-style:none;margin:.3rem 0 0;padding:0}
+.frows li{display:grid;grid-template-columns:minmax(0,1.25fr) repeat(var(--n),minmax(0,1fr));align-items:center;gap:.4rem;padding:.5rem 0;border-bottom:2px solid rgba(27,20,100,.1)}
+.frows .k{font-weight:600;font-size:.92rem;opacity:.75}
+.frows .v{justify-self:center;font-weight:700;font-variant-numeric:tabular-nums;font-size:.92rem;padding:.2rem .55rem;border-radius:999px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.frows .v.best{background:var(--yellow);font-weight:800} .frows .v.worst{color:var(--red)}
+.board.ffa.live .frows li{opacity:0;transform:translateY(16px)}
+.board.ffa.live .frows li.show{opacity:1;transform:none;transition:opacity .22s,transform .38s cubic-bezier(.2,1.4,.4,1)}
 .ftr .ava{width:96px;height:96px;font-size:2.6rem;border-width:4px;background:var(--paper)}
 .ftr .nm{font-family:var(--display);font-weight:400;font-size:clamp(1.05rem,2.4vw,1.5rem);line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ftr .cls{font-weight:700;font-size:.85rem;opacity:.75}
@@ -731,6 +782,23 @@ body:not(.lb-on) [data-lb]{display:none}
   .ftr .ava{width:62px;height:62px;font-size:1.7rem;border-width:3px}
   .ftr .cls{font-size:.74rem}
   .ftr .avas .ava{width:40px;height:40px;font-size:1.1rem;border-width:2.5px;margin-left:-11px}
+  .fight[data-sides="3"],.fight[data-sides="4"]{--n:1}
+  .ring.ffa{gap:.7rem;margin-top:2.4rem}
+  .ring.ffa.n4{--n:2;row-gap:2.8rem} .ring.ffa.n3{--n:3}
+  .ftr .place{font-size:.85rem;bottom:-14px;padding:.15rem .5rem}
+  .ring.ffa.n3 .ftr{padding:.8rem .35rem .7rem}
+  .ring.ffa.n3 .ftr .ava{width:46px;height:46px;font-size:1.3rem}
+  .ring.ffa.n3 .ftr .nm{font-size:.82rem} .ring.ffa.n3 .ftr .cls{display:none} .ring.ffa.n3 .ftr .val{font-size:.74rem;padding:.15rem .4rem}
+  .ftr .pts{width:36px;height:36px;font-size:1.05rem;top:-12px;left:-8px}
+  .board.ffa .podium{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:.3rem}
+  .podium .pod-k{grid-column:1 / -1;text-align:center;font-size:1.15rem;margin-bottom:.2rem}
+  .podium .pl{padding:.4rem .15rem}
+  .podium .pl .ava{width:36px;height:36px;font-size:1rem}
+  .podium .pl b{font-size:.85rem} .podium .pl small{font-size:.72rem} .podium .pl .pos{font-size:1.2rem}
+  .frows li{gap:.3rem}
+  .frows li{grid-template-columns:repeat(var(--n),minmax(0,1fr));row-gap:.25rem}
+  .frows .k{grid-column:1 / -1;text-align:center}
+  .frows .v{font-size:.8rem;padding:.15rem .35rem}
   .ftr .avas .ava:first-child{margin-left:0}
   .sizes button{padding:.4rem .75rem;font-size:.86rem}
   .ftr .val{font-size:.86rem;padding:.2rem .55rem;min-height:2rem}
@@ -874,29 +942,33 @@ body:not(.lb-on) [data-lb]{display:none}
   <div class="inner">
     <div class="arena-head">
       <h1>Battle a friend</h1>
-      <p>One on one, or teams of up to four. Every stat is a round.</p>
-      <div class="sizes" role="radiogroup" aria-label="Players a side">
-        <button type="button" role="radio" data-size="1" aria-checked="true">1 v 1</button>
-        <button type="button" role="radio" data-size="2" aria-checked="false">2 v 2</button>
-        <button type="button" role="radio" data-size="3" aria-checked="false">3 v 3</button>
-        <button type="button" role="radio" data-size="4" aria-checked="false">4 v 4</button>
+      <p>One on one, two on two, or everyone for themselves. Every stat is a round.</p>
+      <div class="sizes" role="radiogroup" aria-label="Kind of fight">
+        <button type="button" role="radio" data-mode="1v1" aria-checked="true">1 v 1</button>
+        <button type="button" role="radio" data-mode="2v2" aria-checked="false">2 v 2</button>
+        <button type="button" role="radio" data-mode="1v1v1" aria-checked="false">1 v 1 v 1</button>
+        <button type="button" role="radio" data-mode="1v1v1v1" aria-checked="false">1 v 1 v 1 v 1</button>
       </div>
     </div>
-    <form class="fight" id="battle-form" novalidate>
+    <form class="fight" id="battle-form" data-sides="2" novalidate>
       <div class="fighter p1">
         <label for="b1">Player one</label>
         <div class="field"><span class="at" aria-hidden="true">@</span><input id="b1" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="you" maxlength="120"></div>
         <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b1-2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
-        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b1-3" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
-        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b1-4" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
       </div>
       <div class="vs-burst" aria-hidden="true"><span>VS</span></div>
       <div class="fighter p2">
         <label for="b2">Player two</label>
         <div class="field"><span class="at" aria-hidden="true">@</span><input id="b2" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="them" maxlength="120"></div>
         <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b2-2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
-        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b2-3" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
-        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b2-4" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
+      </div>
+      <div class="fighter p3" hidden>
+        <label for="b3">Player three</label>
+        <div class="field"><span class="at" aria-hidden="true">@</span><input id="b3" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
+      </div>
+      <div class="fighter p4" hidden>
+        <label for="b4">Player four</label>
+        <div class="field"><span class="at" aria-hidden="true">@</span><input id="b4" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
       </div>
       <button class="btn fight-btn" type="submit">Fight</button>
     </form>
@@ -934,7 +1006,7 @@ body:not(.lb-on) [data-lb]{display:none}
     </div>
     <div class="lb-card"><ol class="lb-list" id="lb-list" aria-live="polite"></ol></div>
     <p class="lb-note" id="lb-note"></p>
-    <p class="lb-add lb-fhint" id="lb-fhint" hidden><b>Get on this one</b>Fight someone on the <a href="#battle">Battle</a> page, one on one or in teams of up to four. Every player lands here, and each line-up counts once a day.</p>
+    <p class="lb-add lb-fhint" id="lb-fhint" hidden><b>Get on this one</b>Fight someone on the <a href="#battle">Battle</a> page: 1v1, 2v2, or three or four of you each on your own. Every player lands here, and each line-up counts once a day.</p>
     <form class="lb-add" id="lb-form" novalidate>
       <label for="lb-user">Not on it yet?</label>
       <p class="hint">Wrapping a year puts the wallet on the board by itself. To add one without the cards, paste a pump.fun username or wallet here.</p>
@@ -1003,9 +1075,9 @@ body:not(.lb-on) [data-lb]{display:none}
 </div>
 
 <!-- The ?v= number changes with every release, so browsers fetch the new scripts straight away. -->
-<script src="engine.js?v=1.10.0"></script>
-<script src="reader.js?v=1.10.0"></script>
-<script src="fight.js?v=1.10.0"></script>
-<script src="app.js?v=1.10.0"></script>
+<script src="engine.js?v=1.11.0"></script>
+<script src="reader.js?v=1.11.0"></script>
+<script src="fight.js?v=1.11.0"></script>
+<script src="app.js?v=1.11.0"></script>
 </body>
 </html>

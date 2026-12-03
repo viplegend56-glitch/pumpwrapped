@@ -214,7 +214,7 @@ test('fights: scored on the server from the board’s own records, each line-up 
   const r = await call(lb, { body: { a: [W1], b: [W2] }, headers: H });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.counted, true);
-  assert.deepEqual(r.body.result, { winner: 0, score: [7, 0], ko: true });
+  assert.deepEqual(r.body.result, { winner: 0, firsts: [0], score: [6, 0], ko: true });
   assert.deepEqual(r.body.records[W1], { w: 1, l: 0, d: 0, ko: 1, cur: 1, best: 1 });
   assert.deepEqual(r.body.records[W2], { w: 0, l: 1, d: 0, ko: 0, cur: 0, best: 0 });
   // the same two again today, either way round: scored, not counted
@@ -236,9 +236,23 @@ test('fights: scored on the server from the board’s own records, each line-up 
   // what isn't a fight
   assert.equal((await call(lb, { body: { a: [W1], b: [W1] }, headers: H })).status, 400);  // one wallet on both sides
   assert.equal((await call(lb, { body: { a: [W1, W3], b: [W2] }, headers: H })).status, 400);
-  assert.equal((await call(lb, { body: { a: [W1, W2, W3, W4, NEW], b: [id('F'), id('G'), id('H'), id('J'), id('K')] }, headers: H })).status, 400);   // five a side
+  assert.equal((await call(lb, { body: { a: [W1, W2, W3], b: [id('F'), id('G'), id('H')] }, headers: H })).status, 400);   // teams are two at most
+  assert.equal((await call(lb, { body: { sides: [[W1], [W2], [W3, W4]] }, headers: H })).status, 400);                    // a free-for-all is one each
+  assert.equal((await call(lb, { body: { sides: [[W1], [W2], [W3], [W4], [NEW]] }, headers: H })).status, 400);           // four at most
   const nr = await call(lb, { body: { a: [W1], b: [NEW] }, headers: H });
   assert.equal(nr.status, 409); assert.deepEqual(nr.body.missing, [NEW]);
+  // a free-for-all: the winner wins, everyone else loses
+  const ffa = await call(lb, { body: { sides: [[W2], [W3], [W1]] }, headers: H });
+  assert.equal(ffa.status, 200, JSON.stringify(ffa.body)); assert.equal(ffa.body.counted, true);
+  assert.equal(ffa.body.result.winner, 2); assert.deepEqual(ffa.body.result.order.slice(0, 1), [2]);
+  assert.equal(ffa.body.records[W1].w, 3); assert.equal(ffa.body.records[W2].l, 3); assert.equal(ffa.body.records[W3].l, 1);
+  assert.equal((await call(lb, { body: { sides: [[W1], [W3], [W2]] }, headers: H })).body.counted, false);              // the same three, another order
+  // level at the top: a draw for the level ones, a loss for the rest
+  await board.save(rec(id('L'), { pnl: 5, win: 0.5, wins: 5, closed: 10, fees: 0.5 }));
+  await board.save(rec(id('M'), { pnl: 5, win: 0.5, wins: 5, closed: 10, fees: 0.5 }));
+  const level = await call(lb, { body: { sides: [[id('L')], [id('M')], [W2]] }, headers: H });
+  assert.equal(level.body.result.winner, -1); assert.deepEqual(level.body.result.firsts.slice().sort(), [0, 1]);
+  assert.equal(level.body.records[id('L')].d, 1); assert.equal(level.body.records[id('M')].d, 1); assert.equal(level.body.records[W2].l, 4);
   // a wallet taken off the board can't fight on it, and leaves the fight lists
   await call(admin, { headers: auth('correct horse battery'), body: { action: 'hide', wallet: W4 } });
   assert.equal((await call(lb, { body: { a: [W1], b: [W4] }, headers: H })).status, 403);

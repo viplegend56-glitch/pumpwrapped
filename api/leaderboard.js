@@ -2,8 +2,9 @@
 // GET  /api/leaderboard?by=pnl|rekt|fumble|best|coins|win|trades|rugs     (years)
 //      /api/leaderboard?by=fwins|frate|fko|fstreak                        (fights)
 //   -> { by, label, count, rows: [{ rank, w, u, a, p, value, ... }] }       the top 50, cached two minutes
-// POST /api/leaderboard  { a: [wallet, ...], b: [wallet, ...] }            a fight, 1 to 4 a side
-//   -> { counted, result: { winner, score, ko }, records: { wallet: { w, l, d, ko, cur, best } } }
+// POST /api/leaderboard  { sides: [[wallet], [wallet], ...] }              a fight: 1v1, 2v2, 1v1v1 or 1v1v1v1
+//   (or { a: [...], b: [...] } for two sides)
+//   -> { counted, result: { winner, firsts, score | points, ko }, records: { wallet: { w, l, d, ko, cur, best } } }
 // A fight is scored here from the leaderboard's own records of every player (which the server
 // worked out from the chain), with the same rules as the page (fight.js), so nobody can post a
 // made-up result. The page ranks every player first, so they all have a record. The same line-up
@@ -24,14 +25,15 @@ async function recordFight(req, res) {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (_) { body = null; } }
   const list = (x) => (Array.isArray(x) ? x.map((w) => String(w || '').trim()) : []);
-  const a = list(body && body.a), b = list(body && body.b), all = a.concat(b);
-  if (!a.length || a.length !== b.length || a.length > FIGHT.MAX_TEAM || !all.every((w) => WALLET_RE.test(w)) || new Set(all).size !== all.length) {
-    return send(res, 400, { error: 'bad_input' });
-  }
+  const sides = body && Array.isArray(body.sides) ? body.sides.map(list) : [list(body && body.a), list(body && body.b)];
+  const all = [].concat(...sides), n = sides[0] ? sides[0].length : 0;
+  // two sides of one or two each, or three or four players on their own
+  const shape = sides.length === 2 ? n >= 1 && n <= FIGHT.MAX_TEAM && sides[1].length === n : sides.length <= FIGHT.MAX_SIDES && sides.length >= 3 && sides.every((x) => x.length === 1);
+  if (!shape || !all.every((w) => WALLET_RE.test(w)) || new Set(all).size !== all.length) return send(res, 400, { error: 'bad_input' });
   if ((await settings.get()).paused) return send(res, 503, { error: 'paused' });
   const hour = Math.floor(Date.now() / 3600e3), ip = ipOf(req);
-  const [n] = await store.pipe([['INCR', 'pw:rl:fight:' + ip + ':' + hour], ['EXPIRE', 'pw:rl:fight:' + ip + ':' + hour, 3700]]);
-  if (Number(n) > PER_HOUR) return send(res, 429, { error: 'slow_down' });
+  const [used] = await store.pipe([['INCR', 'pw:rl:fight:' + ip + ':' + hour], ['EXPIRE', 'pw:rl:fight:' + ip + ':' + hour, 3700]]);
+  if (Number(used) > PER_HOUR) return send(res, 429, { error: 'slow_down' });
 
   const hidden = await store.pipe(all.map((w) => ['SISMEMBER', 'pw:lb:hidden', w]));
   if (hidden.some((x) => Number(x) === 1)) return send(res, 403, { error: 'hidden' });
@@ -40,13 +42,14 @@ async function recordFight(req, res) {
   if (missing.length) return send(res, 409, { error: 'not_ranked', missing });
 
   const side = (ws) => FIGHT.side(ws.map((w) => FIGHT.fromEntry(recs[all.indexOf(w)])));
-  const r = FIGHT.score(side(a), side(b));
-  const result = { winner: r.winner, score: r.score, ko: r.ko };
-  // The same two line-ups (in either order) count once a day.
-  const key = [a.slice().sort().join(','), b.slice().sort().join(',')].sort().join('|');
+  let result;
+  if (sides.length === 2) { const r = FIGHT.score(side(sides[0]), side(sides[1])); result = { winner: r.winner, firsts: r.winner < 0 ? [0, 1] : [r.winner], score: r.score, ko: r.ko }; }
+  else { const r = FIGHT.ffa(sides.map(side)); result = { winner: r.winner, firsts: r.firsts, points: r.points, order: r.order, ko: r.ko }; }
+  // The same line-up (in any order) counts once a day.
+  const key = sides.map((x) => x.slice().sort().join(',')).sort().join('|');
   const fresh = await store.cmd('SET', 'pw:fb:pair:' + crypto.createHash('sha1').update(key).digest('hex').slice(0, 24), '1', 'NX', 'EX', 86400);
   if (fresh !== 'OK') return send(res, 200, { counted: false, reason: 'today', result });
-  const records = await board.recordFight(a, b, r);
+  const records = await board.recordFight(sides, result);
   await stats.bump('counted', 1);
   send(res, 200, { counted: true, result, records });
 }

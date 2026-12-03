@@ -57,8 +57,8 @@
     no_api: 'Lookups aren\u2019t switched on yet. Check back soon.',
     empty: 'No trades found for this wallet in ' + C.year + '. Check the username, or paste the wallet you actually trade from.',
     need_two: 'Enter two players: a pump.fun username or a wallet address for each.',
-    need_all: 'Fill in every player on both teams: a pump.fun username or a wallet address each.',
-    same: 'That\u2019s the same wallet twice. Pick two different players.',
+    need_all: 'Fill in every player: a pump.fun username or a wallet address each.',
+    same: 'That\u2019s the same wallet twice. Every player needs their own.',
     paused: 'Wrapping is paused for a little while. Try again later.',
     slow_down: 'That\u2019s a lot of ranking from one place. Try again in an hour.',
     too_big: 'This wallet has more than 150,000 transactions this year, so its year can\u2019t be checked in full for the leaderboard.',
@@ -461,11 +461,7 @@
       (W.dev.best && W.dev.best.peak ? '<li>Best peak <b>' + esc(W.dev.best.name || W.dev.best.symbol || 'your coin') + ' at ' + usd(W.dev.best.peak) + '</b></li>' : '') +
       '<li>Launched all-time <b>' + plural(W.dev.lifetime, 'coin') + '</b></li></ul>' + BUB + foot, false, { scene: 'stars' });
 
-    // 15. fees
-    add('ink', '<p class="s-kicker">You tipped the network</p><h2 class="s-big" data-fit data-count>' + sol(T.fees) + '</h2>' +
-      '<p class="s-sub">In fees across <b>' + plural(T.tx, 'transaction') + '</b>' + (T.failed ? ', <b>' + int(T.failed) + '</b> of which failed and charged you anyway' : '') + '. Validators say thanks.</p>' + BUB + foot, true, { scene: 'pulse' });
-
-    // 16. the end: who you are, the year in six numbers, and what to do next
+    // 15. the end: who you are, the year in six numbers, and what to do next
     var tile = function (k, v, cls, sub) {
       return '<div class="st' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b data-fit>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
     };
@@ -671,6 +667,7 @@
 
   /* ---------- share card ---------- */
   var INK = '#1B1464', YELLOW = '#FFE14A', PINK = '#FF6FB1', PAPER = '#FFF8FB', RED = '#DE2530', MINT = '#0E9C7B', GREEN = '#19C29B', DEEP = '#0B3A31';
+  var PEACH = '#FF9F4A', LILAC = '#B9A8FF';
   var DISP = '"Bagel Fat One","Archivo Black","Arial Black",sans-serif', BODY = '"Gabarito","DM Sans",system-ui,sans-serif';
 
   function fitFont(g, text, maxW, size, family, weight) {
@@ -1257,23 +1254,46 @@
       best: pick(function (W) { return W.best; }, function (c, b) { return c.pnl > b.pnl; }),
       worst: pick(function (W) { return W.worst; }, function (c, b) { return c.pnl < b.pnl; }),
       rugs: { count: s.rugs }, fumble: s.fumble ? { total: s.fumble, coin: fum && fum.coin } : null,
-      totals: { fees: s.fees, trades: s.trades }
+      totals: { trades: s.trades }
     };
   }
   // Score two sides stat by stat, with the rules the fight leaderboard uses (fight.js).
   var FMT = { money: function (v) { return sol(v, true); }, win: pct, best: function (v) { return sol(v, true); }, worst: function (v) { return sol(v); },
-    rugs: int, fumble: function (v) { return v ? usd(v) : 'none'; }, fees: function (v) { return sol(v); }, trades: int };
+    rugs: int, fumble: function (v) { return v ? usd(v) : 'none'; }, trades: int };
   function scoreFight(A, B) {
     var stat = function (S) { return window.PWFight.side(players(S).map(window.PWFight.fromWrap)); };
     var r = window.PWFight.score(stat(A), stat(B)), w = r.winner, names = [handle(A), handle(B)];
     var rows = r.rows.map(function (x) { return Object.assign({}, x, { a: FMT[x.key](x.va), b: FMT[x.key](x.vb) }); });
     var ids = function (S) { return players(S).map(function (P) { return encodeURIComponent(playerId(P)); }).join(','); };
-    return { A: A, B: B, names: names, rows: rows, score: r.score, winner: w, ko: r.ko,
+    return { A: A, B: B, sides: [A, B], names: names, rows: rows, score: r.score, winner: w, ko: r.ko, year: A.year,
       verdict: w < 0 ? 'A draw. Nobody is proud.' : names[w] + ' wins ' + Math.max(r.score[0], r.score[1]) + '–' + Math.min(r.score[0], r.score[1]) + (r.ko ? ' by K.O.' : '.'),
       query: '?a=' + ids(A) + '&b=' + ids(B) };
   }
+  // Three or four players, each on their own (fight.js): a point for the best on each stat, a hit
+  // for the worst. Places are shared when two players are level on points, hits and profit.
+  var LETTERS = ['a', 'b', 'c', 'd'], PLACES = ['1st', '2nd', '3rd', '4th'], NUMS = ['one', 'two', 'three', 'four'];
+  var FFA_LABELS = { money: 'Made the most money', win: 'Best win rate', best: 'Biggest best trade', worst: 'Smallest worst trade',
+    rugs: 'Ate the fewest rugs', fumble: 'Left the least on the table', trades: 'Trades' };
+  var andList = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; };
+  function scoreFFA(list) {
+    var r = window.PWFight.ffa(list.map(function (W) { return window.PWFight.side([window.PWFight.fromWrap(W)]); }));
+    var names = list.map(handle), pts = r.points, hits = r.hits, w = r.winner, second = r.order[1];
+    var money = r.rows.filter(function (x) { return x.key === 'money'; })[0].vals;
+    var ahead = function (j, i) { return pts[j] > pts[i] || (pts[j] === pts[i] && (hits[j] < hits[i] || (hits[j] === hits[i] && money[j] > money[i]))); };
+    var place = list.map(function (_, i) { return list.filter(function (__, j) { return ahead(j, i); }).length; });
+    var rows = r.rows.map(function (x) { return Object.assign({}, x, { label: FFA_LABELS[x.key] || x.label, shown: x.vals.map(FMT[x.key]) }); });
+    var verdict;
+    if (w < 0) verdict = 'Level at the top: ' + andList(r.firsts.map(function (i) { return names[i]; })) + ', ' + plural(pts[r.firsts[0]], 'point') + ' each.';
+    else if (r.ko) verdict = names[w] + ' wins by K.O., ' + pts[w] + ' points to ' + pts[second] + '.';
+    else if (pts[w] > pts[second]) verdict = names[w] + ' wins with ' + plural(pts[w], 'point') + '.';
+    else if (hits[w] < hits[second]) verdict = names[w] + ' wins on fewer hits, level on points with ' + names[second] + '.';
+    else verdict = names[w] + ' wins on profit, level on points and hits with ' + names[second] + '.';
+    return { ffa: true, list: list, sides: list, names: names, rows: rows, points: pts, hits: hits, order: r.order, firsts: r.firsts,
+      place: place, winner: w, ko: r.ko, year: list[0].year, verdict: verdict,
+      query: '?' + list.map(function (W, i) { return LETTERS[i] + '=' + encodeURIComponent(playerId(W)); }).join('&') };
+  }
   function fightText(F) {
-    return F.names[0] + ' vs ' + F.names[1] + ', ' + F.A.year + ' on pump.fun.\n' + F.verdict + '\n\nFight a friend: ' + SITE + '/' + F.query + '#battle';
+    return F.names.join(' vs ') + ', ' + F.year + ' on pump.fun.\n' + F.verdict + '\n\n' + (F.ffa ? 'Fight your friends: ' : 'Fight a friend: ') + SITE + '/' + F.query + '#battle';
   }
   function setUrl(query) { try { history.replaceState(null, '', location.pathname + (query || '') + '#battle'); } catch (_) {} }
   function resetArena() {
@@ -1294,14 +1314,14 @@
     var box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
     var colors = ['var(--pink)', 'var(--yellow)', 'var(--mint)', 'var(--paper)', 'var(--pink-deep)'], html = '';
     for (var i = 0; i < 46; i++) {
-      var x = side === 0 ? 4 + Math.random() * 46 : side === 1 ? 50 + Math.random() * 46 : 8 + Math.random() * 84;
+      var x = Array.isArray(side) ? side[0] + Math.random() * (side[1] - side[0]) : side === 0 ? 4 + Math.random() * 46 : side === 1 ? 50 + Math.random() * 46 : 8 + Math.random() * 84;
       html += '<i style="left:' + x.toFixed(1) + '%;background:' + colors[i % colors.length] + ';--dx:' + (Math.random() * 160 - 80).toFixed(0) + 'px;--r:' + (Math.random() * 900 - 450).toFixed(0) +
         'deg;animation-delay:' + (Math.random() * 0.35).toFixed(2) + 's;animation-duration:' + (1.5 + Math.random() * 1.1).toFixed(2) + 's' + (i % 3 ? '' : ';border-radius:50%') + '"></i>';
     }
     box.innerHTML = html; box0.appendChild(box);
     setTimeout(function () { box.remove(); }, 3200);
   }
-  var MOVES = { money: 'Bag Secured', win: 'Sniper Shot', best: 'Moonshot', worst: 'Damage Control', rugs: 'Rug Dodge', fumble: 'Diamond Hands', fees: 'Gas Saver' };
+  var MOVES = { money: 'Bag Secured', win: 'Sniper Shot', best: 'Moonshot', worst: 'Damage Control', rugs: 'Rug Dodge', fumble: 'Diamond Hands' };
   var POW = ['POW!', 'BAM!', 'WHAM!', 'BONK!', 'ZAP!', 'SMACK!', 'THWACK!'];
   // How one-sided a round was, 0 to 1.
   function margin(r) {
@@ -1349,7 +1369,25 @@
       case 'worst': return L.worst ? ln + '’s worst: ' + coin(L.worst) + ' at ' + sol(L.worst.pnl) + '. Brutal.' : ln + ' took the bigger hit.';
       case 'rugs': return W.rugs.count ? ln + ' ate ' + plural(L.rugs.count, 'rug') + '. ' + wn + ', ' + int(W.rugs.count) + '.' : wn + ' didn’t eat a single rug. ' + ln + ' ate ' + plural(L.rugs.count, 'rug') + '.';
       case 'fumble': return L.fumble && L.fumble.coin && L.fumble.coin.symbol ? ln + ' sold ' + coin(L.fumble.coin) + ' early and left ' + usd(L.fumble.total) + ' on the table.' : ln + ' left ' + usd(L.fumble ? L.fumble.total : 0) + ' on the table.';
-      case 'fees': return ln + ' tipped the validators ' + sol(L.totals.fees) + '.';
+    }
+    return '';
+  }
+  // The same for three or four: who took the round, and who took the hit.
+  function saidFFA(r, F) {
+    if (!r.best.length) return 'Dead even. Nobody blinks.';
+    var who = function (ids) { return andList(ids.map(function (i) { return F.names[i]; })); };
+    var b = r.best, w = r.worst, vb = r.vals[b[0]], vw = r.vals[w[0]], B = F.list[b[0]], L = F.list[w[0]], one = b.length === 1, lone = w.length === 1;
+    var coin = function (c) { return c && c.symbol ? '$' + c.symbol : 'one coin'; };
+    switch (r.key) {
+      case 'money': return who(b) + ' made the most: ' + sol(vb, true) + '. ' + (vw < 0 ? who(w) + (lone ? ' is' : ' are') + ' down ' + sol(-vw) + '.' : who(w) + ' made the least: ' + sol(vw) + '.');
+      case 'win': return who(b) + ' won ' + pct(vb) + ' of their coins. ' + who(w) + ' won ' + pct(vw) + '.';
+      case 'best': return (one && B.best ? who(b) + '’s best: ' + coin(B.best) + ' for ' + sol(vb, true) + '.' : who(b) + ' had the biggest trade: ' + sol(vb, true) + '.') +
+        ' ' + who(w) + (lone ? '’s best was only ' : ' topped out at ') + sol(vw, true) + '.';
+      case 'worst': return who(b) + ' kept the worst trade to ' + sol(vb) + '. ' +
+        (lone && L.worst ? who(w) + '’s worst: ' + coin(L.worst) + ' at ' + sol(vw) + '. Brutal.' : who(w) + ' took the biggest hit: ' + sol(vw) + '.');
+      case 'rugs': return (vb ? who(b) + ' ate the fewest rugs: ' + int(vb) + '.' : who(b) + ' didn’t eat a single rug.') + ' ' + who(w) + ' ate ' + plural(vw, 'rug') + '.';
+      case 'fumble': return (vb ? who(b) + ' left the least on the table: ' + usd(vb) + '.' : who(b) + ' left nothing on the table.') + ' ' +
+        (lone && L.fumble && L.fumble.coin && L.fumble.coin.symbol ? who(w) + ' sold ' + coin(L.fumble.coin) + ' early and left ' + usd(vw) + ' on the table.' : who(w) + ' left ' + usd(vw) + ' on the table.');
     }
     return '';
   }
@@ -1430,7 +1468,7 @@
     setUrl(F.query);                                               // the address now reopens this exact fight
     if (document.body.dataset.view !== 'battle') route();
     $('#battle-form').hidden = true; $('.arena-head').hidden = true; $('#battle-err').hidden = true;
-    board.hidden = true; board.classList.remove('live', 'done', 'enter');
+    board.hidden = true; board.className = 'board';
     window.scrollTo(0, 0);
 
     var stage = $('#battle-clash');
@@ -1556,6 +1594,192 @@
     }
     return F;
   }
+  // Three or four on their own: a row of fighters, each with a health bar and a points badge. Every
+  // stat is a round. The best on it lunges and scores a point (everyone level at the top does), the
+  // worst takes a hit of 14 (health is only for show: six hits still leave some). A lead of five
+  // points or more ends it in a K.O. that floors everyone else; otherwise last place gets stamped.
+  function ffaCardHtml(W, i) {
+    var L = LETTERS[i];
+    return '<div class="ftr ' + L + '" style="--i:' + i + '">' +
+      '<span class="pts" data-pts>0</span><span class="place" data-place></span>' +
+      '<span class="crown">' + CROWN + '</span>' + avatarHtml(W, L) +
+      '<b class="nm">' + esc(handle(W)) + '</b>' +
+      '<span class="cls">' + esc(W.persona ? W.persona.name : '') + '</span>' +
+      '<span class="bar" role="presentation"><i class="trail"></i><i class="fill"></i></span>' +
+      '<span class="val" data-val></span>' +
+      '<span class="stamp" aria-hidden="true">REKT</span>' +
+    '</div>';
+  }
+  function planFFA(F) {
+    var hp = F.list.map(function () { return 100; }), pts = hp.map(function () { return 0; });
+    var rounds = F.rows.filter(function (r) { return r.scored; }).map(function (r) {
+      r.best.forEach(function (i) { pts[i]++; });
+      r.worst.forEach(function (i) { hp[i] = Math.max(0, hp[i] - 14); });
+      return { row: r, hp: hp.slice(), pts: pts.slice() };
+    });
+    return { rounds: rounds, hp: hp.map(function (h, i) { return F.ko && i !== F.winner ? 0 : h; }) };
+  }
+  function showFFA(list) {
+    var F = scoreFFA(list), P = planFFA(F), n = list.length, names = F.names;
+    stopFx(); lastFight = F;
+    // the standings and every row, under the stage once the fight is over, in finishing order
+    var podium = '<div class="podium" style="--n:' + n + '"><span class="pod-k">Final standings</span>' + F.order.map(function (i) {
+      return '<div class="pl' + (F.place[i] === 0 ? ' first' : '') + '"><span class="pos">' + PLACES[F.place[i]] + '</span>' + avatarHtml(list[i], LETTERS[i]) +
+        '<b>' + esc(names[i]) + '</b><small>' + plural(F.points[i], 'point') + '</small><small>' + plural(F.hits[i], 'hit') + ' taken</small></div>';
+    }).join('') + '</div>';
+    var rowsHtml = F.rows.map(function (r) {
+      return '<li><span class="k">' + r.label + '</span>' + F.order.map(function (i) {
+        var cls = r.best.indexOf(i) >= 0 ? ' best' : r.worst.indexOf(i) >= 0 ? ' worst' : '';
+        return '<span class="v' + cls + '" title="' + esc(names[i]) + '">' + r.shown[i] + '</span>';
+      }).join('') + '</li>';
+    }).join('');
+    var board = $('#battle-result');
+    board.innerHTML = podium + '<ul class="frows" style="--n:' + n + '">' + rowsHtml + '</ul>' +
+      '<p class="verdict">' + esc(F.verdict) + '</p>' +
+      '<p class="fnote" data-fnote hidden></p>' +
+      '<div class="row"><button class="btn" type="button" data-fight-share>Share this fight</button>' +
+      '<button class="btn ghost" type="button" data-rematch>Watch again</button>' +
+      '<button class="btn ghost" type="button" data-again>New fight</button></div>' +
+      '<div class="opens"><span>Open a year:</span>' + list.map(function (W, i) {
+        return '<button class="chip ' + LETTERS[i] + '" type="button" data-open="' + i + '">' + esc(names[i]) + '</button>'; }).join('') + '</div>';
+    $$('[data-open]', board).forEach(function (btn) { btn.addEventListener('click', function () { openStory(list[Number(btn.dataset.open)]); }); });
+    $('[data-fight-share]', board).addEventListener('click', function () { openFightShare(F); });
+    $('[data-rematch]', board).addEventListener('click', function () { showFFA(list); });
+    $('[data-again]', board).addEventListener('click', function () { resetArena(); setUrl(''); $('#b1').focus(); });
+    setUrl(F.query);
+    if (document.body.dataset.view !== 'battle') route();
+    $('#battle-form').hidden = true; $('.arena-head').hidden = true; $('#battle-err').hidden = true;
+    board.hidden = true; board.className = 'board ffa';
+    window.scrollTo(0, 0);
+
+    var stage = $('#battle-clash');
+    stage.innerHTML = '<div class="ffa-top" aria-hidden="true"><b class="rnd" data-rnd>Get ready</b><span class="lbl" data-lbl></span><b class="move" data-move></b></div>' +
+      '<div class="ring ffa n' + n + '">' + list.map(ffaCardHtml).join('') +
+        '<div class="fxl" aria-hidden="true"></div><div class="ann" aria-hidden="true"><b data-ann></b></div></div>' +
+      '<p class="ticker" data-ticker></p>' +
+      '<div class="stage-foot"><button class="snd" type="button" data-snd></button><span class="skip-hint">Click to skip</span></div>';
+    stage.className = 'fstage wide'; stage.hidden = false;
+    paintSound();
+    var q = function (s) { return $(s, stage); };
+    var cards = $$('.ftr', stage), vals = $$('[data-val]', stage), fills = $$('.bar .fill', stage), trails = $$('.bar .trail', stage);
+    var ptsEls = $$('[data-pts]', stage), placeEls = $$('[data-place]', stage);
+    var top = q('.ffa-top'), rnd = q('[data-rnd]'), lbl = q('[data-lbl]'), move = q('[data-move]'), ticker = q('[data-ticker]'), fxl = q('.fxl'), ann = q('[data-ann]');
+    var at = function (ms, fn) { fx.timers.push(setTimeout(fn, ms)); };
+    var restart = function (el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+    var setHp = function (hp) {
+      hp.forEach(function (h, i) { fills[i].style.width = h + '%'; trails[i].style.width = h + '%'; cards[i].classList.toggle('low', h > 0 && h <= 30); });
+    };
+    var setPts = function (pts) { pts.forEach(function (p, i) { ptsEls[i].textContent = p; }); };
+    var say = function (html, cls) { ann.className = ''; ann.innerHTML = html; void ann.offsetWidth; ann.className = cls || 'on'; };
+    var quake = function () { restart(stage, 'quake'); at(450, function () { stage.classList.remove('quake'); }); };
+    var spot = function (i, up) {                                      // on a card, or in the middle of the row
+      var box = fxl.getBoundingClientRect();
+      if (i < 0) return { x: box.width / 2, y: box.height / 2 };
+      var c = cards[i].getBoundingClientRect();
+      return { x: c.left + c.width / 2 - box.left, y: c.top + c.height * (up ? 0.14 : 0.42) - box.top };
+    };
+    var drop = function (cls, html, p, life) {
+      var el = document.createElement('span'); el.className = cls; el.innerHTML = html;
+      el.style.left = p.x.toFixed(0) + 'px'; el.style.top = p.y.toFixed(0) + 'px';
+      fxl.appendChild(el); setTimeout(function () { el.remove(); }, life);
+    };
+    var ended = false;
+    var round = function (x, k, t0) {
+      var r = x.row, level = !r.best.length;
+      at(t0, function () {
+        rnd.textContent = 'Round ' + (k + 1) + ' of ' + P.rounds.length;
+        lbl.textContent = r.label;
+        move.textContent = level ? 'Clash!' : MOVES[r.key] + '!'; move.className = 'move' + (level ? ' tie' : ''); restart(move, 'go');
+        vals.forEach(function (v) { v.textContent = ''; v.className = 'val'; });
+        cards.forEach(function (c) { c.classList.remove('hurt'); });
+        Sound.sfx.tick();
+      });
+      at(t0 + 480, function () { vals.forEach(function (v, i) { v.textContent = r.shown[i]; restart(v, 'in'); }); });
+      if (level) {
+        at(t0 + 1050, function () { Sound.sfx.whoosh(); });
+        at(t0 + 1200, function () { drop('pow tie', '<span>CLASH!</span>', spot(-1), 800); Sound.sfx.clash(); });
+      } else {
+        at(t0 + 1020, function () { r.best.forEach(function (i) { cards[i].classList.add('atk'); }); Sound.sfx.whoosh(); });
+        at(t0 + 1200, function () {
+          r.best.forEach(function (i) { cards[i].classList.remove('atk'); vals[i].className = 'val up'; restart(ptsEls[i], 'bump'); });
+          r.worst.forEach(function (i, m) {
+            restart(cards[i], 'hurt'); vals[i].className = 'val bad';
+            drop('pow', '<span>' + POW[(k + m) % POW.length] + '</span>', spot(i), 800);
+            drop('dmg', '−14', spot(i, true), 1100);
+          });
+          setHp(x.hp); setPts(x.pts);
+          Sound.sfx.hit(false);
+        });
+      }
+      at(t0 + 1320, function () { ticker.textContent = saidFFA(r, F); restart(ticker, 'new'); });
+    };
+    var cheer = function () {
+      if (ended) return; ended = true;
+      if (F.winner < 0) Sound.sfx.draw(); else Sound.sfx.fanfare();
+    };
+    var settle = function (party, quiet) {                             // the finished fight
+      stopFx();
+      if (quiet) ended = true; else cheer();
+      stage.classList.remove('go', 'quake', 'flash'); stage.classList.add('done', 'instant');
+      top.classList.remove('hush');
+      cards.forEach(function (c) { c.classList.remove('atk', 'hurt'); });
+      setHp(P.hp); setPts(F.points);
+      rnd.textContent = F.ko ? 'K.O.' : F.winner < 0 ? 'Draw' : 'Final';
+      lbl.textContent = F.winner < 0 ? 'Level at the top' : F.ko ? 'Knockout' : 'On points';
+      move.className = 'move' + (F.winner < 0 ? ' tie' : '');
+      move.innerHTML = F.winner < 0 ? 'Draw!' : '<span class="who">' + esc(names[F.winner]) + '</span>wins!';
+      var money = F.rows[0];
+      vals.forEach(function (v, i) { v.textContent = money.shown[i]; v.className = 'val' + (money.best.indexOf(i) >= 0 ? ' up' : ''); });
+      ticker.textContent = F.verdict;
+      ann.className = ''; ann.innerHTML = '';
+      var last = Math.max.apply(null, F.place);
+      cards.forEach(function (c, i) {
+        placeEls[i].textContent = PLACES[F.place[i]];
+        c.classList.toggle('champ', i === F.winner);
+        c.classList.toggle('down', F.ko ? i !== F.winner : last > 0 && F.place[i] === last);
+      });
+      board.hidden = false; board.classList.add('done');
+      if (party && F.winner >= 0) {
+        var sb = stage.getBoundingClientRect(), cb = cards[F.winner].getBoundingClientRect();
+        confetti(stage, [(cb.left - sb.left) / sb.width * 100, (cb.right - sb.left) / sb.width * 100]);
+      }
+      Sound.mode('after');
+      requestAnimationFrame(function () { requestAnimationFrame(function () { stage.classList.remove('instant'); }); });
+      board.setAttribute('tabindex', '-1');
+      if (!stage.contains(document.activeElement)) board.focus({ preventScroll: true });
+    };
+
+    Sound.mode('fight'); Sound.music('fight');
+    setHp(list.map(function () { return 100; }));
+    if (reduceMotion) { settle(false); return F; }
+    fx.finish = function (quiet) { settle(!quiet, quiet); };
+    // 1. the line-up
+    restart(stage, 'go'); Sound.sfx.whoosh();
+    at(520, function () { quake(); Sound.sfx.hit(true); });
+    at(1100, function () { stage.classList.remove('go'); say('Ready?'); Sound.sfx.bell(); });
+    at(2100, function () { say('Fight!'); Sound.sfx.stab(); });
+    // 2. the rounds, two seconds each
+    var START = 3000, ROUND = 2000;
+    P.rounds.forEach(function (x, k) { round(x, k, START + k * ROUND); });
+    var end = START + P.rounds.length * ROUND;
+    // 3. the end: a K.O. floors everyone else, or the decision
+    if (F.ko) {
+      at(end - 300, function () {
+        restart(stage, 'flash'); top.classList.add('hush'); setHp(P.hp);
+        cards.forEach(function (c, i) { if (i !== F.winner) c.classList.add('down'); });
+        say('K.O.!', 'on ko hold'); Sound.sfx.ko();
+      });
+      at(end + 1500, function () { settle(true); });
+    } else {
+      at(end + 200, function () {
+        top.classList.add('hush');
+        say(F.winner < 0 ? 'Draw!' : '<small>' + esc(names[F.winner]) + '</small>Wins!', 'on hold');
+        cheer();
+      });
+      at(end + 1900, function () { settle(true); });
+    }
+    return F;
+  }
   // A click or a key during the fight jumps to the result (and lets the sound start, if it was waiting for one).
   document.addEventListener('click', function (e) {
     if (fx.finish && !e.target.closest('[data-snd]') && e.target.closest('#battle-clash,#battle-result')) { Sound.unlock(); fx.finish(); }
@@ -1566,46 +1790,51 @@
 
   // Every year in the fight, two at a time. Errors say which player they are about.
   var lastFight = null;
-  async function fight(sideA, sideB) {
+  async function fight(sides) {
     var err = $('#battle-err'); err.hidden = true;
-    var n = sideA.length, all = sideA.concat(sideB), field = function (i) { return battleField(i < n ? 0 : 1, i % n); };
-    var who = function (i) { return n === 1 ? (i ? 'Player two' : 'Player one') : (i < n ? 'Team one' : 'Team two') + ', player ' + (i % n + 1); };
+    var per = sides[0].length, all = [].concat.apply([], sides);
+    var pos = function (i) { return [Math.floor(i / per), i % per]; };
+    var field = function (i) { var p = pos(i); return battleField(p[0], p[1]); };
+    var who = function (i) { var p = pos(i); return per > 1 ? 'Team ' + NUMS[p[0]] + ', player ' + (p[1] + 1) : 'Player ' + NUMS[p[0]]; };
     var norm = function (v) { return v.trim().replace(/^@+/, '').toLowerCase(); };
     var gap = all.findIndex(function (v) { return !v.trim(); });
-    if (gap >= 0) { showErr(err, n === 1 ? 'need_two' : 'need_all'); field(gap).focus(); return; }
+    if (gap >= 0) { showErr(err, all.length === 2 ? 'need_two' : 'need_all'); field(gap).focus(); return; }
     var twice = all.findIndex(function (v, i) { return all.slice(0, i).some(function (o) { return norm(o) === norm(v); }); });
     if (twice >= 0) { showErr(err, 'same'); field(twice).focus(); return; }
-    var tk = showLoader(n === 1 ? 'Wrapping both years' : 'Wrapping ' + all.length + ' years'), got = new Array(all.length), counts = all.map(function () { return 0; }), failed = -1;
+    var tk = showLoader(all.length === 2 ? 'Wrapping both years' : 'Wrapping ' + all.length + ' years'), got = new Array(all.length), counts = all.map(function () { return 0; }), failed = -1, done = 0;
     var prog = function (i) {
-      return function (p) { if (p.count != null) counts[i] = p.count; onProgress({ count: counts.reduce(function (a, b) { return a + b; }, 0), stage: who(i) + ': ' + (p.stage || '') }); };
+      return function (p) {
+        if (p.count != null) counts[i] = p.count;
+        onProgress({ count: counts.reduce(function (a, b) { return a + b; }, 0), stage: who(i) + ': ' + (p.stage || '') + (all.length > 2 ? ' (' + done + ' of ' + all.length + ' done)' : '') });
+      };
     };
     try {
       for (var i = 0; i < all.length; i += 2) {
         await Promise.all(all.slice(i, i + 2).map(function (v, k) {
           var j = i + k;
-          return getWrap(v, prog(j), tk).then(function (W) { got[j] = W; }, function (e) { if (failed < 0) failed = j; throw e; });
+          return getWrap(v, prog(j), tk).then(function (W) { got[j] = W; done++; }, function (e) { if (failed < 0) failed = j; throw e; });
         }));
       }
       if (tk.cancelled) return;
       var dup = got.findIndex(function (W, i) { return got.slice(0, i).some(function (o) { return o.wallet === W.wallet; }); });
       if (dup >= 0) { await hideLoader(false); showErr(err, 'same'); field(dup).focus(); return; }
       await hideLoader(true);
-      var A = teamOf(got.slice(0, n)), B = teamOf(got.slice(n));
-      var F = showVersus(A, B); ping('fight'); countFight(F);
+      var F = sides.length === 2 ? showVersus(teamOf(got.slice(0, per)), teamOf(got.slice(per))) : showFFA(got);
+      ping('fight'); countFight(F);
     } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code, who(Math.max(0, failed)), all[Math.max(0, failed)]); }
   }
   // After a fight: every player goes on the leaderboard, then the server scores the fight from
   // those records and counts it (a line under the result says how that went).
   function countFight(F) {
-    var pa = players(F.A), pb = players(F.B);
+    var everyone = [].concat.apply([], F.sides.map(players));
+    var sides = F.sides.map(function (S) { return players(S).map(function (W) { return W.wallet; }); });
     var note = function (t) { var el = $('[data-fnote]', $('#battle-result')); if (el && lastFight === F) { el.textContent = t; el.hidden = !t; } };
     siteConfig.then(function (c) {
       if (!c || !c.leaderboard || c.paused) return;
       note('Putting this fight on the leaderboard…');
-      return Promise.all(pa.concat(pb).map(autoRank)).then(function (ranks) {
+      return Promise.all(everyone.map(autoRank)).then(function (ranks) {
         if (ranks.some(function (r) { return !r || r.state !== 'done'; })) { note('This fight couldn’t go on the leaderboard: one of the wallets couldn’t be ranked.'); return; }
-        return api('/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ a: pa.map(function (W) { return W.wallet; }), b: pb.map(function (W) { return W.wallet; }) }) }).then(function (j) {
+        return api('/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sides: sides }) }).then(function (j) {
           note(j.counted ? 'Counted on the fight leaderboard.' : 'Already on the fight leaderboard: the same line-up counts once a day.');
         });
       }).catch(function (e) { note(e && e.code === 'slow_down' ? 'Not counted: too many fights from here this hour.' : ''); });
@@ -1614,52 +1843,59 @@
   // From the last card of a year: go to the battle page with that wallet as player one.
   function challenge(W) {
     closeStory(); closeRecap();
-    setBattleSize(1);
+    setMode('1v1');
     $('#b1').value = playerId(W); $('#b2').value = '';
     resetArena(); setUrl(''); route();
     $('#b2').focus();
   }
-  // The battle form: 1 to 4 players a side.
-  var battleSize = 1;
-  function battleField(side, k) { return k ? $('#b' + (side + 1) + '-' + (k + 1)) : $('#b' + (side + 1)); }
-  function setBattleSize(n) {
-    battleSize = n;
-    $$('[data-size]').forEach(function (b) { b.setAttribute('aria-checked', String(Number(b.dataset.size) === n)); });
-    [0, 1].forEach(function (side) {
-      var box = $('#battle-form .fighter.p' + (side + 1)), lab = $('label', box);
-      lab.textContent = n === 1 ? (side ? 'Player two' : 'Player one') : (side ? 'Team two' : 'Team one');
-      for (var k = 0; k < 4; k++) {
-        var f = battleField(side, k);
-        if (k) f.closest('.field').hidden = k >= n;
-        f.placeholder = n === 1 ? (side ? 'them' : 'you') : k ? 'teammate ' + (k + 1) : (side ? 'their captain' : 'you');
-        f.setAttribute('aria-label', n === 1 ? lab.textContent : lab.textContent + ', player ' + (k + 1));
-      }
+  // The battle form: one on one, two on two, or three or four players each on their own.
+  var MODES = { '1v1': [2, 1], '2v2': [2, 2], '1v1v1': [3, 1], '1v1v1v1': [4, 1] }, battleMode = '1v1';
+  function battleField(side, k) { return $('#b' + (side + 1) + (k ? '-' + (k + 1) : '')); }
+  function setMode(m) {
+    battleMode = MODES[m] ? m : '1v1';
+    var n = MODES[battleMode][0], per = MODES[battleMode][1], form = $('#battle-form');
+    form.dataset.sides = String(n);
+    $$('[data-mode]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.mode === battleMode)); });
+    $$('.fighter', form).forEach(function (box, side) {
+      var lab = $('label', box);
+      box.hidden = side >= n;
+      lab.textContent = (per > 1 ? 'Team ' : 'Player ') + NUMS[side];
+      $$('input', box).forEach(function (f, k) {
+        if (k) f.closest('.field').hidden = k >= per;
+        f.placeholder = side ? (k ? 'their teammate' : 'them') : (k ? 'your teammate' : 'you');
+        f.setAttribute('aria-label', per > 1 ? lab.textContent + ', player ' + (k + 1) : lab.textContent);
+      });
     });
   }
-  $$('[data-size]').forEach(function (b) { b.addEventListener('click', function () { setBattleSize(Number(b.dataset.size)); battleField(0, 0).focus(); }); });
+  $$('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); battleField(0, 0).focus(); }); });
+  setMode('1v1');
   var battleSides = function () {
-    return [0, 1].map(function (side) { var out = []; for (var k = 0; k < battleSize; k++) out.push(battleField(side, k).value); return out; });
+    var n = MODES[battleMode][0], per = MODES[battleMode][1], out = [];
+    for (var side = 0; side < n; side++) { var one = []; for (var k = 0; k < per; k++) one.push(battleField(side, k).value); out.push(one); }
+    return out;
   };
 
-  // The fight card: both names, the score, every row, the verdict.
-  async function drawFight(cv, F, fmt) {
-    var X = fmt !== 'story', w = X ? 1200 : 1080, h = X ? 675 : 1920;
+  // Both fight cards start the same: deep green, dots, yellow zigzags, the brand line.
+  async function fightBg(cv, fmt, year, kind) {
+    var X = fmt !== 'story', w = X ? 1200 : 1080, h = X ? 675 : 1920, pad = X ? 70 : 84, k = X ? 1 : 1.55;
     cv.width = w; cv.height = h;
     var g = cv.getContext('2d');
     try { await Promise.all([document.fonts.load('80px "Bagel Fat One"'), document.fonts.load('600 30px "Gabarito"'), document.fonts.load('800 30px "Gabarito"')]); } catch (_) {}
     g.fillStyle = DEEP; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(255,255,255,.07)';
     for (var yy = 12; yy < h; yy += 26) for (var xx = 12; xx < w; xx += 26) { g.beginPath(); g.arc(xx, yy, 3, 0, 6.3); g.fill(); }
-    var k = X ? 1 : 1.55;
     g.fillStyle = YELLOW; zigzag(g, w, 22 * k, 16 * k, true); g.save(); g.translate(0, h); g.scale(1, -1); zigzag(g, w, 22 * k, 16 * k, true); g.restore();
-
-    var pad = X ? 70 : 84, mid = w / 2;
     g.textBaseline = 'alphabetic';
-    // brand line
     g.fillStyle = YELLOW; g.font = (X ? 30 : 52) + 'px ' + DISP; g.textAlign = 'left';
-    g.fillText(C.brand + ' ' + F.A.year, pad, X ? 84 : 240);
+    g.fillText(C.brand + ' ' + year, pad, X ? 84 : 240);
     g.fillStyle = PAPER; g.font = '700 ' + (X ? 24 : 40) + 'px ' + BODY; g.textAlign = 'right';
-    g.fillText('Battle', w - pad, X ? 84 : 240);
+    g.fillText(kind, w - pad, X ? 84 : 240);
+    return { g: g, X: X, w: w, h: h, pad: pad };
+  }
+  // The fight card: both names, the score, every row, the verdict.
+  async function drawFight(cv, F, fmt) {
+    if (F.ffa) return drawFFA(cv, F, fmt);
+    var bg = await fightBg(cv, fmt, F.year, 'Battle'), g = bg.g, X = bg.X, w = bg.w, h = bg.h, pad = bg.pad, mid = w / 2;
 
     // names and score
     var MINT_C = '#19C29B', nameY = X ? 164 : 420, nameW = X ? 370 : w - pad * 2, chipH = X ? 62 : 104, scoreY = X ? 182 : 790;
@@ -1701,6 +1937,78 @@
     } else {
       g.fillStyle = PAPER; g.textAlign = 'center';
       fitFont(g, F.verdict, w - pad * 2, 64, DISP, ''); g.fillText(F.verdict, mid, py + ph + 120);
+      if (showSite) { g.font = '700 34px ' + BODY; g.fillText(site, mid, h - 104); }
+    }
+    g.textAlign = 'left';
+  }
+
+  // The free-for-all card: everyone in finishing order, every row with the best in yellow and the
+  // worst in red, the verdict.
+  async function drawFFA(cv, F, fmt) {
+    var n = F.list.length, bg = await fightBg(cv, fmt, F.year, n === 3 ? '1 v 1 v 1' : '1 v 1 v 1 v 1');
+    var g = bg.g, X = bg.X, w = bg.w, h = bg.h, pad = bg.pad, mid = w / 2, COLS = [PINK, GREEN, PEACH, LILAC], ord = F.order;
+    var chip = function (text, cx, cy, maxW, hh, size, color) {          // a name in its player's colour, centred
+      var fs = fitFont(g, text, maxW - hh * 0.8, size, DISP, ''), tw = Math.min(maxW, g.measureText(text).width + hh * 0.8);
+      g.fillStyle = color; rr(g, cx - tw / 2, cy - hh / 2, tw, hh, hh / 2); g.fill();
+      g.fillStyle = INK; g.textAlign = 'center'; g.font = fs + 'px ' + DISP; g.fillText(text, cx, cy + fs * 0.36, maxW - hh * 0.5);
+    };
+    var cell = function (r, i, cx, cy, maxW, size, pillH) {             // one value: a yellow pill for the best, red for the worst
+      var text = r.shown[i], fs = fitFont(g, text, maxW - pillH, size, BODY, '800'), tw = g.measureText(text).width;
+      if (r.best.indexOf(i) >= 0) { g.fillStyle = YELLOW; rr(g, cx - tw / 2 - pillH * 0.4, cy - pillH / 2, tw + pillH * 0.8, pillH, pillH / 2); g.fill(); }
+      g.fillStyle = r.worst.indexOf(i) >= 0 ? RED : INK; g.textAlign = 'center'; g.font = '800 ' + fs + 'px ' + BODY;
+      g.fillText(text, cx, cy + fs * 0.36);
+    };
+    var px = pad, pw = w - pad * 2, inset = 30, py, ph;
+    if (X) {
+      var L = 300, cw = (pw - inset * 2 - L) / n, colX = function (c) { return px + inset + L + cw * (c + 0.5); }, HH = 118, rh = 42;
+      py = 108; ph = HH + 6 + rh * F.rows.length + 16;
+      g.fillStyle = PAPER; rr(g, px, py, pw, ph, 24); g.fill();
+      g.fillStyle = INK; g.textAlign = 'left'; g.font = '24px ' + DISP; g.fillText('Final standings', px + inset, py + 78);
+      ord.forEach(function (i, c) {
+        g.fillStyle = INK; g.textAlign = 'center'; g.font = '26px ' + DISP; g.fillText(PLACES[F.place[i]], colX(c), py + 40);
+        chip(F.names[i], colX(c), py + 70, cw - 12, 38, 22, COLS[i]);
+        g.fillStyle = 'rgba(27,20,100,.75)'; g.font = '700 17px ' + BODY; g.fillText(plural(F.points[i], 'point') + ', ' + plural(F.hits[i], 'hit'), colX(c), py + 107);
+      });
+      var ry = py + HH + 6;
+      g.fillStyle = INK; g.fillRect(px + inset, ry - 3, pw - inset * 2, 3);
+      F.rows.forEach(function (r, k) {
+        var cy = ry + rh * k + rh / 2;
+        if (k) { g.fillStyle = 'rgba(27,20,100,.1)'; g.fillRect(px + inset, cy - rh / 2, pw - inset * 2, 2); }
+        g.fillStyle = 'rgba(27,20,100,.72)'; g.textAlign = 'left'; g.font = '600 19px ' + BODY; g.fillText(r.label, px + inset, cy + 7);
+        ord.forEach(function (i, c) { cell(r, i, colX(c), cy, cw - 8, 20, 32); });
+      });
+    } else {
+      var y0 = 300, srh = 116;
+      ord.forEach(function (i, c) {
+        var base = y0 + srh * c + 74;
+        g.fillStyle = YELLOW; g.textAlign = 'left'; g.font = '60px ' + DISP; g.fillText(PLACES[F.place[i]], px, base);
+        var nameX = px + 170, nameW = pw - 170 - 210;
+        chip(F.names[i], nameX + nameW / 2, base - 20, nameW, 84, 46, COLS[i]);
+        g.fillStyle = PAPER; g.textAlign = 'right'; g.font = '800 36px ' + BODY; g.fillText(plural(F.points[i], 'point'), w - pad, base - 22);
+        g.globalAlpha = 0.75; g.font = '600 26px ' + BODY; g.fillText(plural(F.hits[i], 'hit') + ' taken', w - pad, base + 14); g.globalAlpha = 1;
+      });
+      var cws = (pw - inset * 2) / n, colS = function (c) { return px + inset + cws * (c + 0.5); }, rh2 = 98;
+      py = y0 + srh * n + 30; ph = 84 + rh2 * F.rows.length + 20;
+      g.fillStyle = PAPER; rr(g, px, py, pw, ph, 36); g.fill();
+      ord.forEach(function (i, c) { chip(F.names[i], colS(c), py + 44, cws - 14, 52, 30, COLS[i]); });
+      var ry2 = py + 84;
+      g.fillStyle = INK; g.fillRect(px + inset, ry2 - 3, pw - inset * 2, 3);
+      F.rows.forEach(function (r, k) {
+        var top = ry2 + rh2 * k;
+        if (k) { g.fillStyle = 'rgba(27,20,100,.1)'; g.fillRect(px + inset, top, pw - inset * 2, 2); }
+        g.fillStyle = 'rgba(27,20,100,.72)'; g.textAlign = 'center'; g.font = '600 27px ' + BODY; g.fillText(r.label, mid, top + 36);
+        ord.forEach(function (i, c) { cell(r, i, colS(c), top + 70, cws - 10, 32, 46); });
+      });
+    }
+    // verdict and site
+    var site = SITE.replace(/^https?:\/\//, ''), showSite = /\./.test(site) && site.length < 40;
+    if (X) {
+      g.fillStyle = PAPER; g.textAlign = 'left'; fitFont(g, F.verdict, showSite ? pw - 280 : pw, 26, BODY, '800'); g.fillText(F.verdict, pad, 622);
+      if (showSite) { g.textAlign = 'right'; g.font = '700 22px ' + BODY; g.fillText(site, w - pad, 622); }
+    } else {
+      g.fillStyle = PAPER; g.textAlign = 'center';
+      if (fitFont(g, F.verdict, pw, 56, DISP, '') >= 44) g.fillText(F.verdict, mid, py + ph + 100);
+      else { g.font = '44px ' + DISP; wrapText(g, F.verdict, mid, py + ph + 84, pw, 54); }   // too long for one line: wrap it
       if (showSite) { g.font = '700 34px ' + BODY; g.fillText(site, mid, h - 104); }
     }
     g.textAlign = 'left';
@@ -1895,7 +2203,7 @@
         box('Most aped', W.aped ? esc(coinName(W.aped)) : 'none', W.aped ? plural(W.aped.trades, 'trade') : '') +
         box('Usual hold', W.hold.median != null ? dur(W.hold.median) : 'none', W.hold.quick != null ? Math.round(W.hold.quick * 100) + '% sold in 10 min' : '') +
         box('Best month', bm ? MONTHS[bm.month] : 'none', bm ? sol(bm.sol, true) : '') +
-        box('Fees', sol(T.fees), plural(T.tx, 'transaction')) +
+        box('Longest streak', plural(W.time.streak, 'day'), 'in a row') +
       '</div>' +
       '<p class="rank-line" data-rankline hidden></p>' +
       '<div class="rc-btns"><button class="btn post" type="button" data-post>Post on X</button>' +
@@ -1932,7 +2240,7 @@
     input.focus(); input.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
   }
 
-  $('#battle-form').addEventListener('submit', function (e) { e.preventDefault(); Sound.unlock(); var sides = battleSides(); fight(sides[0], sides[1]); });
+  $('#battle-form').addEventListener('submit', function (e) { e.preventDefault(); Sound.unlock(); fight(battleSides()); });
 
   // The pack opens the year for whatever is typed in; with nothing typed it points at the box.
   $('#pack-btn').addEventListener('click', function () {
@@ -1987,18 +2295,21 @@
     $('#pack').style.clipPath = 'polygon(' + pts.join(',') + ')';
   })();
 
-  // Shared links: ?u=username starts a wrap straight away, ?a=one&b=two starts that fight.
-  var params = new URLSearchParams(location.search), u = params.get('u'), pa = params.get('a'), pb = params.get('b');
-  if (pa && pb && location.hash !== '#battle') setUrl(location.search);
+  // Shared links: ?u=username starts a wrap straight away; ?a=one&b=two starts that fight
+  // (?a=x,y&b=p,q for two on two; &c= and &d= add a third and fourth player, each on their own).
+  var params = new URLSearchParams(location.search), u = params.get('u');
+  var linked = LETTERS.map(function (k) { return (params.get(k) || '').split(',').map(function (v) { return v.trim().slice(0, 120); }).filter(Boolean); });
+  var linkN = linked.findIndex(function (l) { return !l.length; });
+  if (linkN < 0) linkN = linked.length;
+  if (linkN >= 2 && location.hash !== '#battle') setUrl(location.search);
   route();
-  if (pa && pb) {
-    var la = pa.split(',').map(function (v) { return v.trim().slice(0, 120); }).filter(Boolean).slice(0, 4);
-    var lb = pb.split(',').map(function (v) { return v.trim().slice(0, 120); }).filter(Boolean).slice(0, 4);
-    var size = Math.max(1, Math.min(la.length, lb.length));
-    setBattleSize(size);
-    for (var k = 0; k < size; k++) { battleField(0, k).value = la[k]; battleField(1, k).value = lb[k]; }
-    fight(la.slice(0, size), lb.slice(0, size));
+  if (linkN >= 2) {
+    var linkPer = linkN === 2 ? Math.min(2, linked[0].length, linked[1].length) : 1;
+    setMode(linkN === 3 ? '1v1v1' : linkN === 4 ? '1v1v1v1' : linkPer === 2 ? '2v2' : '1v1');
+    var linkSides = linked.slice(0, linkN).map(function (l) { return l.slice(0, linkPer); });
+    linkSides.forEach(function (l, side) { l.forEach(function (v, k) { battleField(side, k).value = v; }); });
+    fight(linkSides);
   } else if (u) { $('#user').value = u.slice(0, 120); run(u); }
 
-  window.PW = { openStory: openStory, openShare: openShare, showVersus: showVersus, drawCard: drawCard, drawFight: drawFight, scoreFight: scoreFight, fight: fight, go: go, plan: plan, said: said, Sound: Sound };
+  window.PW = { openStory: openStory, openShare: openShare, showVersus: showVersus, showFFA: showFFA, drawCard: drawCard, drawFight: drawFight, scoreFight: scoreFight, scoreFFA: scoreFFA, fight: fight, setMode: setMode, go: go, plan: plan, said: said, saidFFA: saidFFA, Sound: Sound };
 })();
