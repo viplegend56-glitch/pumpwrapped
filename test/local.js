@@ -17,7 +17,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
   '.woff': 'font/woff', '.woff2': 'font/woff2' };
 // Only the page and its assets are served; the server code and settings files are not.
-const PAGE_FILES = new Set(['index.html', 'app.js', 'engine.js', 'reader.js', 'admin.html']);
+const PAGE_FILES = new Set(['index.html', 'app.js', 'engine.js', 'reader.js', 'fight.js', 'admin.html', 'og.png', 'icon.svg', 'icon.png', 'logo.svg']);
 
 function readBody(req) {
   return new Promise((resolve) => {

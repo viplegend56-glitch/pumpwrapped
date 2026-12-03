@@ -1,6 +1,6 @@
 # Pump Wrapped
 
-Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. The **Battle** page (`/#battle`, a tab in the top bar) puts two wallets' years side by side, scores them, and makes a card and a link to share. Read-only: no wallet connect, nothing to sign.
+Paste a pump.fun username or a wallet address and get that wallet's year: trades, realized profit and loss, win rate, best and worst trade, rugs eaten, what it left on the table, coins it launched, a trader type and a share card. The **Battle** page (`/#battle`, a tab in the top bar) puts two wallets' years side by side, or two teams of up to four, scores them, and makes a card and a link to share. The **Leaderboard** ranks every wallet wrapped on the site, and every fight. Read-only: no wallet connect, nothing to sign.
 
 This is an unofficial fan tool, not affiliated with pump.fun. pump.fun has its own Pump Wrapped, so the page says "unofficial" under the search box, in the footer and on the link preview. Keep those lines.
 
@@ -15,12 +15,13 @@ Keep every file where it is.
 | `index.html` | The whole site: the **Your year**, **Battle** and **Leaderboard** pages. Its settings are the `PW_CONFIG` block near the top |
 | `admin.html` | The dev page: the coin, links, banner, pause switch, leaderboard clean-up, numbers and checks. Opens as `/admin` |
 | `reader.js` | Reads a wallet's year, the same way for the page and for the server's leaderboard check |
+| `fight.js` | The fight rules (rounds, teams, K.O.), the same for the page and for the server's fight leaderboard |
 | `app.js` | Runs the pages: the lookup, the story cards, sharing, battles and switching between the two pages |
 | `engine.js` | The maths that turns a wallet's trades into the wrap |
 | `api/profile.js`, `api/trades.js`, `api/txs.js`, `api/tokens.js` | The server on Vercel: the pump.fun profile, the year's transactions (`trades` is the fast way, `txs` the fallback), and prices |
 | `lib/` | Shared server code for the `api` folder |
 | `api/sol.js` | `/api/sol`: what SOL cost on each day of the year, for trades made in dollars |
-| `api/rank.js`, `api/leaderboard.js` | Putting a wallet on the leaderboard (the server works the year out itself) and reading the board |
+| `api/rank.js`, `api/leaderboard.js` | Putting a wallet on the leaderboard (the server works the year out itself), reading the boards, and counting fights |
 | `api/config.js`, `api/admin.js`, `api/event.js` | What the dev page sets for the site, the dev page's server side (password protected), and the wrap and fight counters |
 | `api/health.js` | Opens as `/api/health` on your Vercel link: shows the server is running and whether the Helius key is set |
 | `logo.svg`, `icon.svg`, `icon.png` | The logo: on its own, and on a dark tile (the browser tab icon; `icon.png` is 512 px, for your X profile picture) |
@@ -71,7 +72,7 @@ Both need a small database. Without one the site works as before, and the Leader
 2. **Connect it.** On the database's page choose **Connect Project** and pick this project. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` to the project by itself.
 3. **Set the dev page password.** In the project, **Settings**, **Environment Variables**: add `ADMIN_PASSWORD` with a password of at least 10 characters (letters, numbers and symbols). Keep it in Vercel only.
 4. **Redeploy** (Deployments, the newest one, **Redeploy**). Variables only reach new deployments.
-5. Open `https://pumpwrapped-rho.vercel.app/admin` (or `https://pumpwrapped.site/admin.html`) and sign in. The **Setup** box at the top says what's still missing.
+5. Open `https://pumpwrapped-rho.vercel.app` (the plain Vercel link opens the dev page; `/admin` works too) or `https://pumpwrapped.site/admin.html`, and sign in. The **Setup** box at the top says what's still missing. The public site stays at pumpwrapped.site.
 
 On the dev page:
 
@@ -82,7 +83,9 @@ On the dev page:
 - **Leaderboard.** Take a wallet off the board for good (and put it back).
 - **Checks.** Whether Helius and the database answer.
 
-Every wallet wrapped on the site goes on the board by itself (both players of a fight too), in eight lists: best year, worst year, biggest fumble, biggest win, most aped (coins bought), win rate, most trades and most rugs. The last card of a year says where it landed. The site tells people this under the wallet box and in **How we count**, and **Rank it** on the Leaderboard page adds a wallet without the cards.
+Every wallet wrapped on the site goes on the board by itself (every player in a fight too), in eight lists: best year, worst year, biggest fumble, biggest win, most aped (coins bought), win rate, most trades and most rugs. The last card of a year and the summary after it say where it landed. The site tells people this under the wallet box, and **Rank it** on the Leaderboard page adds a wallet without the cards.
+
+**Fights** have their own four lists, under **Fights** on the Leaderboard page: most wins, best record (five fights or more), most K.O.s and longest win streak. After a fight the page ranks every player, then sends only the wallets; the server scores the fight itself from its own records of them with the same rules as the page (`fight.js`), and a team fight counts for everyone on the winning and losing side. The same line-up counts once a day (either way round), so two people can't farm wins off each other, and one address can count 40 fights an hour (`FIGHT_PER_HOUR` in Vercel changes that). The line under a fight's result says whether it counted.
 
 How the leaderboard stays honest: the page never sends numbers. It sends only the wallet address, and the server reads that wallet's year from the chain itself, with the same code and the same addresses the page uses (`reader.js`). Right after someone wraps a wallet, every one of those pages is already in Vercel's cache, so the check costs no Helius credits. A wallet is worked out again at most every six hours; asking again sooner gets the saved numbers back. One address can rank 20 wallets an hour, and the whole site 1,500 a day (`RANK_PER_HOUR` and `RANK_PER_DAY` in Vercel change that). Wallets with more than 150,000 transactions this year can't be checked in full, so they're turned away rather than listed with half a year. Win rate only lists wallets with 20 or more finished coins.
 
@@ -104,19 +107,25 @@ To update the site later, upload the changed files the same way. GitHub Pages an
 | `maxTx`, `maxCoins` | How much of a very active wallet to read (150,000 transactions) and price (2,000 coins) |
 | `reader` | `'out'` (the default) reads only transactions where the wallet sent something: every buy and sell, none of the airdrop spam. `'moves'` reads every transaction that moves the wallet's tokens, about twice as many |
 
-Share links work as `https://pumpwrapped.site/?u=username`. `https://pumpwrapped.site/#battle` opens the Battle page, and `https://pumpwrapped.site/?a=one&b=two#battle` runs that fight straight away (the address bar shows this link after every fight).
+Share links work as `https://pumpwrapped.site/?u=username`. `https://pumpwrapped.site/#battle` opens the Battle page, `https://pumpwrapped.site/?a=one&b=two#battle` runs that fight straight away, and `?a=one,two,three&b=four,five,six#battle` runs a 3v3 (the address bar shows the link after every fight).
 
 ### The battle
 
-Every stat is a round. The round's winner lands a hit (a crit when it wasn't close), the loser's health bar drops, back-to-back wins make a combo, and a tie is a clash. Winning by five rounds or more ends in a K.O.; otherwise it goes to the scorecard. Health is only for show: every hit is 14, a crit 17, so the player who won more rounds always ends with more health. A click or Enter skips to the end, and with reduced motion turned on the result shows straight away.
+One on one, or teams of two, three or four (pick it above the form). Every stat is a round, two seconds each: the stat comes up, then both numbers, then the hit. The round's winner lands a hit (a crit when it wasn't close), the loser's health bar drops, back-to-back wins make a combo, and a tie is a clash. Winning by five rounds or more ends in a K.O.; otherwise it goes to the scorecard. Health is only for show: every hit is 14, a crit 17, so the side that won more rounds always ends with more health. A click or Enter skips to the end, and with reduced motion turned on the result shows straight away.
+
+A team fights as one: its profit, rugs, fumbles, fees and trades added up, its win rate over all its players' finished coins, and its best and worst trade the best and worst of anyone on it. The years are read two at a time; after a team fight any player's year opens from the result.
 
 ### Sound
 
-Two original loops, made in the browser with Web Audio (nothing downloaded, no licence needed): a fast one for fights, with the hits, bells and stingers, and a bright, easy one under the cards of a year, which picks up a shaker, an arpeggio and a bell tune as it goes round. Pausing the cards turns the music down. Browsers only allow sound after a click, so a shared link shows **Tap for sound** (on the cards, the speaker icon pulses) and the first tap starts it. The speaker turns sound off everywhere, and the choice is remembered.
+Seven original songs, made in the browser with Web Audio (nothing downloaded, no licence needed). Under the cards the song follows the card and fades into the next: a bright one to open, an easy swung groove for the numbers, a big four-on-the-floor one for a green year and the best trade, a slow dark one for a red year, the worst trade and the rugs, a tense ticking one for what got away, and a finale for the last card and the summary. Fights have their own, with the hits, bells and stingers. Pausing the cards turns the music down. Muting pauses the music where it is, so unmuting carries on from the same spot. Browsers only allow sound after a click, so a shared link shows **Tap for sound** (on the cards, the speaker icon pulses) and the first tap starts it. The speaker turns sound off everywhere, and the choice is remembered.
 
 ### The cards
 
-Sixteen at most, in this order: the cover; trades; the calendar; profit, with the year drawn as a line week by week and its high (or low) marked; month by month; win rate; best and worst trade; the coins you lived in (the five that took the most SOL, and their share of everything traded); rugs; left on the table, with a chart of the biggest fumble's price from the day of the sale to now, the sale and the top marked; most aped; hold time, with how many coins were gone inside ten minutes; coins launched; fees; and the last card: the trader type, the year in six numbers, where the wallet landed on the leaderboard, and **Post on X**, **Share image**, **Battle a friend**, **Watch again** and **Wrap another**. Cards with nothing to show are left out. Next on the last card closes the story.
+Sixteen at most, in this order: the cover; trades; the calendar; profit, with the year drawn as a line week by week and its high (or low) marked; month by month; win rate; best and worst trade; the coins you lived in (the five that took the most SOL, and their share of everything traded); rugs; left on the table, with a chart of the biggest fumble's price from the day of the sale to now, the sale and the top marked; most aped; hold time, with how many coins were gone inside ten minutes; coins launched; fees; and the last card: the trader type, the year in six numbers, where the wallet landed on the leaderboard, and **Post on X**, **Share image**, **Battle a friend**, **Watch again** and **Wrap another**. Cards with nothing to show are left out.
+
+Next on the last card ends the cards and opens the whole year on one screen, over the darkened page: the trader type, profit, win rate and trades, the year's line, nine more numbers, where it landed on the leaderboard, and the same buttons.
+
+On a computer, the space around the cards changes with every card: a candy-stripe sunburst with sweets drifting up, sonar rings, a moving grid, confetti for wins, rain for losses, rising bars, a giant peppermint, bills flying off for what got away, bubbles for the rugs, stars, all in the colour of the card, with a ring that shoots out on every change. On a phone the card fills the screen. With reduced motion only a still glow is left.
 
 **Post on X** makes the share card as a picture. On a phone it opens the share sheet with the picture and the words together (pick X there). On a computer it copies the picture and opens the post with the words filled in, ready to paste the picture into with Ctrl+V.
 
@@ -133,7 +142,7 @@ pump.fun answers some requests only for its own site (checked 2 December 2026): 
 
 ## How it counts
 
-The site explains every number under **How we count**. In short: realized profit only, fees included; a coin still held is left out unless it's dead (worth under $15K, or no market at all), in which case the rest counts as a loss; a rug is a dead coin that took 80% or more; **Left on the table** is, for each sale of a pump.fun coin, the coins sold times how far the price climbed afterwards, checked on the 24 coins most likely to have run, so it's a minimum.
+In short: realized profit only, fees included; a coin still held is left out unless it's dead (worth under $15K, or no market at all), in which case the rest counts as a loss; a rug is a dead coin that took 80% or more; **Left on the table** is, for each sale of a pump.fun coin, the coins sold times how far the price climbed afterwards, checked on the 24 coins most likely to have run, so it's a minimum.
 
 Trades the chain shows in odd shapes are counted as what they are:
 
@@ -168,4 +177,4 @@ npm test                                    # 47 tests
 
 On your own computer the page calls the local server by itself, whatever the `api` setting says.
 
-The tests cover the profit and loss rules (round trips, average cost, dead coins, airdrops, transfers, stablecoins, left on the table), the API routes against canned pump.fun, Helius and DexScreener answers, and that nothing at the top of the project is named like a server.
+The tests cover the profit and loss rules (round trips, average cost, dead coins, airdrops, transfers, stablecoins, left on the table), the fight rules (rounds, teams, K.O.s), the API routes against canned pump.fun, Helius and DexScreener answers, the leaderboards and fight counting against a stand-in database, and that nothing at the top of the project is named like a server.

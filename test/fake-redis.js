@@ -12,13 +12,14 @@ function redis(c) {
   switch (op.toUpperCase()) {
     case 'PING': return 'PONG';
     case 'GET': return db.has(k) ? db.get(k) : null;
-    case 'SET': db.set(k, a[1]); return 'OK';
+    case 'SET': if (a.slice(2).map(String).map((x) => x.toUpperCase()).includes('NX') && db.has(k)) return null; db.set(k, a[1]); return 'OK';
     case 'MGET': return a.map((x) => (db.has(x) ? db.get(x) : null));
     case 'INCR': case 'INCRBY': { const v = (Number(db.get(k)) || 0) + (op.toUpperCase() === 'INCR' ? 1 : Number(a[1])); db.set(k, String(v)); return v; }
     case 'EXPIRE': return 1;
     case 'HSET': hget(k).set(a[1], a[2]); return 1;
     case 'HGET': return hget(k).get(a[1]) ?? null;
     case 'HMGET': return a.slice(1).map((f) => hget(k).get(f) ?? null);
+    case 'HINCRBY': { const v = (Number(hget(k).get(a[1])) || 0) + Number(a[2]); hget(k).set(a[1], String(v)); return v; }
     case 'HDEL': return hget(k).delete(a[1]) ? 1 : 0;
     case 'ZADD': zget(k).set(a[2], Number(a[1])); return 1;
     case 'ZREM': return zget(k).delete(a[1]) ? 1 : 0;

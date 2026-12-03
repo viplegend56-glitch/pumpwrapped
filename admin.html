@@ -16,10 +16,10 @@
 window.PW_ADMIN = { api: 'https://pumpwrapped-rho.vercel.app' };
 </script>
 <style>
-:root{--pink:#FF6FB1;--pink-pale:#FFD3E6;--ink:#1B1464;--yellow:#FFE14A;--red:#DE2530;--mint:#19C29B;--paper:#FFF8FB;
+:root{--pink:#FF6FB1;--pink-pale:#FFD3E6;--deep:#0B3A31;--mint-pale:#D3F5EA;--ink:#1B1464;--yellow:#FFE14A;--red:#DE2530;--mint:#19C29B;--paper:#FFF8FB;
   --display:"Bagel Fat One","Archivo Black","Arial Black",system-ui,sans-serif;--body:"Gabarito","DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 *{box-sizing:border-box}
-body{margin:0;font-family:var(--body);font-size:1.02rem;line-height:1.5;color:var(--paper);background:var(--ink);
+body{margin:0;font-family:var(--body);font-size:1.02rem;line-height:1.5;color:var(--paper);background:var(--deep);
   background-image:radial-gradient(rgba(255,255,255,.08) 1.6px,transparent 1.8px);background-size:15px 15px;-webkit-font-smoothing:antialiased}
 h1,h2{font-family:var(--display);font-weight:400;line-height:1;margin:0}
 p{margin:0}
@@ -35,7 +35,7 @@ p{margin:0}
 .card h1{font-size:2.6rem;color:var(--ink);margin-bottom:.6rem}
 .card h2{font-size:1.7rem;margin-bottom:.4rem}
 .card .lead{font-weight:600;opacity:.8;margin-bottom:1rem;max-width:62ch}
-.hero{background:var(--pink)}
+.hero{background:var(--mint)}
 label{display:block;font-weight:800;font-size:.92rem;margin:.9rem 0 .35rem}
 input[type=text],input[type=password],input[type=url]{width:100%;font:inherit;font-weight:600;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:.6rem .8rem}
 input:focus{outline:none;box-shadow:0 0 0 4px var(--yellow)}
@@ -50,7 +50,7 @@ input:focus{outline:none;box-shadow:0 0 0 4px var(--yellow)}
 .msg{margin-top:.9rem;padding:.7rem .95rem;border-radius:12px;font-weight:700;background:var(--mint);color:var(--ink)}
 .msg.bad{background:var(--red);color:var(--paper)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.7rem;margin-top:.6rem}
-.stat{background:var(--pink-pale);border-radius:16px;padding:.8rem .9rem}
+.stat{background:var(--mint-pale);border-radius:16px;padding:.8rem .9rem}
 .stat b{display:block;font-family:var(--display);font-weight:400;font-size:1.9rem;line-height:1.05}
 .stat span{font-size:.84rem;font-weight:700;opacity:.75}
 .checks{list-style:none;padding:0;margin:.4rem 0 0}
@@ -226,7 +226,7 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:rgba(27,
     var box = function (v, label) { return '<div class="stat"><b>' + v + '</b><span>' + esc(label) + '</span></div>'; };
     $('#stats').innerHTML = !st ? '<p class="note">Connect the database to start counting.</p>' :
       box(int(st.wraps.today), 'wraps today') + box(int(st.wraps.week), 'wraps, last 7 days') + box(int(st.wraps.month), 'wraps, last 30 days') +
-      box(int(st.fights.month), 'fights, last 30 days') + box(int(st.ranked.month), 'leaderboard adds, 30 days') +
+      box(int(st.fights.month), 'fights, last 30 days') + box(int(st.counted ? st.counted.month : 0), 'fights on the board, 30 days') + box(int(st.ranked.month), 'leaderboard adds, 30 days') +
       box(int(st.credits.today), 'Helius credits today') + box(int(st.credits.month), 'Helius credits, 30 days');
 
     var b = o.board;

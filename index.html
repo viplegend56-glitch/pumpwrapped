@@ -14,7 +14,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://pumpwrapped.site/og.png">
-<meta name="theme-color" content="#FF6FB1">
+<meta name="theme-color" content="#19C29B">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icon.png" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="icon.png">
@@ -41,13 +41,14 @@ window.PW_CONFIG = {
 :root{
   --pink:#FF6FB1; --pink-deep:#E9408C; --pink-pale:#FFD3E6;
   --ink:#1B1464; --yellow:#FFE14A; --red:#DE2530; --mint:#19C29B; --paper:#FFF8FB;
+  --deep:#0B3A31; --mint-hi:#5CF0C8;   /* green like the logo: mint for the main page, deep green for the dark pages */
   --display:"Bagel Fat One","Archivo Black","Arial Black",system-ui,sans-serif;
   --body:"Gabarito","DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --wrap:1120px;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;overflow-x:clip}
-body{margin:0;overflow-x:clip;font-family:var(--body);font-size:1.0625rem;line-height:1.5;color:var(--ink);background:var(--pink);
+body{margin:0;overflow-x:clip;font-family:var(--body);font-size:1.0625rem;line-height:1.5;color:var(--ink);background:var(--mint);
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 h1,h2,h3{font-family:var(--display);font-weight:400;line-height:.95;margin:0;letter-spacing:.005em}
 p{margin:0}
@@ -97,7 +98,7 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .pack-btn:focus-visible{outline:3px solid var(--ink);outline-offset:14px;border-radius:10px}
 .card-peek{position:absolute;inset:0;border-radius:16px;background:var(--paper);border:3px solid var(--ink);transform:rotate(7deg) translate(20%,-17%);padding:.75rem 1rem;font-weight:700;font-size:.92rem;text-align:right;white-space:nowrap}
 .card-peek b{font-family:var(--display);font-weight:400;font-size:1.25rem;line-height:1;color:var(--pink-deep)}
-.card-peek.two{background:var(--mint);transform:rotate(-13deg) translate(-24%,-4%)}
+.card-peek.two{background:var(--pink);transform:rotate(-13deg) translate(-24%,-4%)}
 .pack{position:absolute;inset:0;background:linear-gradient(165deg,#FFE968 0%,#FFE14A 45%,#F7CC2B 100%);transform:rotate(-5deg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
 .pack .tear{position:absolute;left:0;right:0;top:16%;border-top:3px dashed rgba(27,20,100,.45)}
 .pack .sheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.75) 47%,rgba(255,255,255,.2) 52%,transparent 58%) 100% 0/260% 100% no-repeat}
@@ -109,7 +110,7 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 /* bands */
 .band-sec{padding:4.5rem 0}
 .band-sec h2{font-size:clamp(2.1rem,4.8vw,3.4rem);margin-bottom:1.8rem}
-.b-ink{background:var(--ink);color:var(--paper)}
+.b-ink{background:var(--deep);color:var(--paper)}
 .b-ink h2{color:var(--yellow)}
 .b-yellow{background:var(--yellow)}
 .b-paper{background:var(--paper)}
@@ -122,7 +123,7 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .type p{font-size:.84rem;line-height:1.3;font-weight:500}
 .type:nth-child(1){background:var(--yellow);transform:rotate(-2deg)}
 .type:nth-child(2){background:var(--paper);transform:rotate(1.5deg)}
-.type:nth-child(3){background:var(--mint)}
+.type:nth-child(3){background:var(--pink)}
 .type:nth-child(4){background:var(--ink);color:var(--paper);transform:rotate(-1.5deg)}
 .type:nth-child(5){background:var(--pink-pale);transform:rotate(2deg)}
 .type:nth-child(6){background:var(--red);color:var(--paper);transform:rotate(-1deg)}
@@ -149,17 +150,8 @@ label{display:block;font-weight:700;font-size:.95rem;margin-bottom:.45rem}
 .pk:nth-child(5){transform:rotate(-2deg)}
 .pk:nth-child(6){transform:rotate(1.5deg) translateY(10px)}
 
-/* how we count: five questions, closed until tapped */
-.faq{max-width:46rem}
-.faq details{border-bottom:2.5px solid rgba(27,20,100,.15)}
-.faq details:first-child{border-top:2.5px solid rgba(27,20,100,.15)}
-.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1.05rem .1rem;font-family:var(--display);font-size:1.3rem;line-height:1.15}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";font-family:var(--body);font-weight:800;font-size:1.7rem;line-height:1;flex:none;transition:transform .2s}
-.faq details[open] summary::after{transform:rotate(45deg)}
-.faq p{padding:0 .1rem 1.15rem;max-width:58ch}
 
-footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-size:.95rem}
+footer{background:var(--deep);color:var(--paper);padding:1.6rem 0 1.9rem;font-size:.95rem}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:.6rem 1.5rem;flex-wrap:wrap}
 .foot-brand{font-family:var(--display);font-size:1.2rem;color:var(--yellow)}
 .foot p{opacity:.85}
@@ -168,7 +160,7 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
 
 /* overlays */
 .overlay{position:fixed;inset:0;z-index:50;display:grid;place-items:center}
-#loader{background-color:var(--pink);text-align:center;padding:1.5rem}
+#loader{background-color:var(--mint);text-align:center;padding:1.5rem}
 .bubble{--p:0;width:calc(96px + var(--p) * min(46vw,300px));aspect-ratio:1;border-radius:50%;margin:0 auto 2rem;
   background:radial-gradient(circle at 32% 28%,#fff 0 9%,rgba(255,255,255,.55) 10% 16%,transparent 17%),radial-gradient(circle at 60% 65%,#ffb3d6,#ff8cc2 60%,#f65ea5);
   border:4px solid var(--ink);transition:width .6s cubic-bezier(.3,1.4,.5,1)}
@@ -180,10 +172,10 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
 #loader .stage{font-weight:600;margin-top:.3rem;min-height:1.6em}
 #loader .btn{margin-top:1.6rem}
 
-#story{background:var(--ink);--glow:#FF6FB1;transition:--glow .9s ease}
+#story{background:var(--deep);--glow:#5CF0C8;transition:--glow .9s ease}
 #story > .frame,#story > .nav-btn{z-index:1}
 /* behind the cards: a glow and slow candy-stripe rays in the colour of the card on show, sweets drifting up */
-@property --glow{syntax:'<color>';inherits:true;initial-value:#FF6FB1}
+@property --glow{syntax:'<color>';inherits:true;initial-value:#5CF0C8}
 .sbg{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .sbg::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 44% 64% at 50% 50%,var(--glow),transparent 74%);opacity:.5}
 .sbg::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.1) 1.6px,transparent 1.8px);background-size:22px 22px}
@@ -191,6 +183,40 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
   -webkit-mask:radial-gradient(closest-side,#000 12%,transparent 78%);mask:radial-gradient(closest-side,#000 12%,transparent 78%);animation:spin 140s linear infinite}
 .sbg .fl{position:absolute;top:0;left:var(--x);width:var(--s);height:auto;animation:drift var(--d) linear var(--dl) infinite}
 .sbg .bb{display:block;border-radius:50%;aspect-ratio:1;border:3px solid rgba(255,248,251,.6);background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.9) 0 9%,transparent 11%),rgba(255,255,255,.08)}
+/* scenes: one shows at a time; the rest fade out and stop moving */
+.sbg .sc{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .8s ease,visibility 0s .8s}
+.sbg .sc.on{opacity:1;visibility:visible;transition:opacity .8s ease}
+.sbg .sc:not(.on) *{animation-play-state:paused!important}
+.sbg.kick::before{animation:glowKick 1s ease-out}
+@keyframes glowKick{0%{opacity:.95}100%{opacity:.5}}
+.sbg .shock{position:absolute;left:50%;top:50%;width:460px;height:818px;max-height:100vh;margin:min(-409px,-50vh) 0 0 -230px;border-radius:30px;border:4px solid var(--glow);opacity:0}
+.sbg .shock.go{animation:shock 1s cubic-bezier(.2,.7,.3,1)}
+@keyframes shock{0%{opacity:.75;transform:scale(.96)}100%{opacity:0;transform:scale(1.55)}}
+.sc[data-s=pulse] i{position:absolute;left:50%;top:50%;width:80vmin;height:80vmin;margin:-40vmin 0 0 -40vmin;border-radius:50%;border:4px solid var(--glow);opacity:0;animation:sonar 4.8s ease-out infinite}
+@keyframes sonar{0%{transform:scale(.3);opacity:.6}100%{transform:scale(2.3);opacity:0}}
+.sc[data-s=grid]{perspective:440px;perspective-origin:50% 35%}
+.sc[data-s=grid] .floor{position:absolute;left:-60%;right:-60%;bottom:-30%;height:130%;transform-origin:50% 100%;background-image:linear-gradient(var(--glow) 2px,transparent 2px),linear-gradient(90deg,var(--glow) 2px,transparent 2px);background-size:64px 64px;opacity:.3;
+  -webkit-mask:linear-gradient(transparent 20%,#000 70%);mask:linear-gradient(transparent 20%,#000 70%);animation:floor 1.4s linear infinite}
+@keyframes floor{from{transform:rotateX(72deg) translateY(0)}to{transform:rotateX(72deg) translateY(64px)}}
+.sc[data-s=grid] .sky{position:absolute;inset:-40px;background-image:radial-gradient(var(--glow) 1.6px,transparent 2px);background-size:40px 40px;opacity:.35;
+  -webkit-mask:linear-gradient(#000,transparent 55%);mask:linear-gradient(#000,transparent 55%);animation:sky 7s linear infinite}
+@keyframes sky{to{transform:translate(40px,40px)}}
+.sc[data-s=confetti] i{position:absolute;top:0;left:var(--x);width:var(--w);height:calc(var(--w) * 1.5);background:var(--c);border-radius:2px;animation:cfall var(--d) linear var(--dl) infinite}
+@keyframes cfall{from{transform:translate3d(0,-8vh,0) rotate(0)}to{transform:translate3d(var(--dx),108vh,0) rotate(var(--r))}}
+.sc[data-s=rain]::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.28)}
+.sc[data-s=rain] i{position:absolute;top:0;left:var(--x);width:2px;height:var(--h);border-radius:2px;background:linear-gradient(transparent,var(--glow));opacity:.6;animation:rfall var(--d) linear var(--dl) infinite}
+@keyframes rfall{from{transform:translate3d(0,-25vh,0) rotate(14deg)}to{transform:translate3d(-30vh,120vh,0) rotate(14deg)}}
+.sc[data-s=bars]{display:flex;align-items:flex-end;gap:12px;padding:0 12px}
+.sc[data-s=bars] i{flex:1;height:72vh;border-radius:10px 10px 0 0;background:linear-gradient(var(--glow),transparent 92%);opacity:.3;transform-origin:50% 100%;animation:eq var(--d) ease-in-out var(--dl) infinite alternate}
+@keyframes eq{from{transform:scaleY(.1)}to{transform:scaleY(var(--h))}}
+.sc[data-s=swirl] .pep{position:absolute;left:50%;top:50%;width:140vmin;height:140vmin;margin:-70vmin 0 0 -70vmin;border-radius:50%;background:repeating-conic-gradient(var(--glow) 0deg 22.5deg,transparent 22.5deg 45deg);opacity:.2;animation:spin 26s linear infinite}
+.sc[data-s=swirl] .pep.two{width:60vmin;height:60vmin;margin:-30vmin 0 0 -30vmin;opacity:.3;animation-direction:reverse;animation-duration:12s}
+.sc[data-s=money] b{position:absolute;bottom:0;left:var(--x);width:92px;height:48px;display:grid;place-items:center;border-radius:8px;border:3px solid var(--ink);background:var(--mint-hi);color:var(--ink);font:400 28px/1 var(--display);animation:fly var(--d) linear var(--dl) infinite}
+@keyframes fly{from{transform:translate3d(0,15vh,0) rotate(var(--r))}to{transform:translate3d(var(--dx),-115vh,0) rotate(calc(var(--r) + 300deg))}}
+.sc[data-s=bubbles] i{position:absolute;bottom:0;left:var(--x);width:var(--s);aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,248,251,.6);background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.9) 0 9%,transparent 11%),rgba(255,255,255,.07);animation:bub var(--d) ease-in var(--dl) infinite}
+@keyframes bub{0%{transform:translate3d(0,15vh,0) scale(1);opacity:1}86%{transform:translate3d(var(--dx),-88vh,0) scale(1);opacity:1}100%{transform:translate3d(var(--dx),-92vh,0) scale(1.7);opacity:0}}
+.sc[data-s=stars] i{position:absolute;left:var(--x);top:var(--y);width:var(--s);aspect-ratio:1;background:var(--c);clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);animation:twinkle var(--d) ease-in-out var(--dl) infinite}
+@keyframes twinkle{0%,100%{transform:scale(.2) rotate(0);opacity:.15}50%{transform:scale(1) rotate(45deg);opacity:1}}
 @keyframes spin{to{transform:rotate(1turn)}}
 @keyframes drift{from{transform:translateY(calc(100vh + 40px)) rotate(var(--r))}to{transform:translateY(-140px) rotate(calc(var(--r) + 200deg))}}
 .frame{position:relative;width:min(100vw,calc(100dvh * 9 / 16),460px);height:min(100dvh,818px);overflow:hidden;border-radius:22px;container-type:inline-size;user-select:none;-webkit-user-select:none;touch-action:manipulation;
@@ -309,8 +335,43 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
   .st b{font-size:1.45rem}
 }
 
+/* the summary after the last card */
+#recap{place-items:start center;padding:2rem 1rem}
+.recap{width:min(100%,780px);margin-block:auto;padding:1.6rem 1.6rem 1.3rem;border:4px solid var(--ink)}
+.rc-top{display:flex;align-items:center;gap:.9rem;padding-right:2.8rem}
+.rc-top .avatar{width:64px;height:64px;font-size:1.8rem;margin:0;border-width:3px;flex:none}
+.rc-k{font-weight:800;opacity:.7}
+.recap .rc-top h2{font-size:clamp(1.7rem,4vw,2.4rem);margin:0;padding:0}
+.rc-who{display:flex;align-items:center;gap:.85rem;margin:1.1rem 0 .9rem;background:var(--yellow);border:3px solid var(--ink);border-radius:18px;padding:.7rem .95rem;transform:rotate(-.6deg)}
+.rc-who svg{width:50px;height:50px;flex:none}
+.rc-who b{display:block;font-family:var(--display);font-weight:400;font-size:1.75rem;line-height:1}
+.rc-who span{display:block;font-weight:600;font-size:.95rem;margin-top:.2rem}
+.rc-hero,.rc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}
+.rs{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:.5rem .75rem .55rem;min-width:0}
+.rs span{display:block;font-weight:700;font-size:.78rem;opacity:.7}
+.rs b{display:block;font-family:var(--display);font-weight:400;font-size:1.4rem;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs small{display:block;font-weight:700;font-size:.76rem;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-hero .rs b{font-size:2rem}
+.rs.up{background:var(--mint)} .rs.down{background:var(--red);color:var(--paper)}
+.rc-chart{margin:.9rem 0 .5rem;color:var(--ink)}
+.recap .cum.up .pt-l,.recap .cum.down .pt-l{stroke:var(--paper)}
+.rc-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin-top:1rem}
+.rc-btns .btn{font-size:.92rem;padding:.65rem .5rem;text-align:center}
+.rc-btns .post{grid-column:1 / -1;font-size:1.12rem;padding:.85rem 1rem}
+.recap .rank-line{margin-top:.9rem}
+@media (prefers-reduced-motion:no-preference){ #recap:not([hidden]) .recap{animation:punch .55s cubic-bezier(.2,1.2,.3,1) both} }
+@media (max-width:640px){
+  #recap{padding:.8rem .6rem}
+  .recap{padding:1.2rem 1rem 1rem}
+  .rc-hero,.rc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rc-hero .rs:first-child{grid-column:1 / -1}
+  .rc-btns{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rc-grid .rs:last-child{grid-column:1 / -1}
+  .rc-who b{font-size:1.45rem}
+}
+
 /* panels (share + battle) */
-.scrim{background:rgba(27,20,100,.82);overflow:auto;padding:1rem;z-index:60}
+.scrim{background:rgba(4,28,23,.84);overflow:auto;padding:1rem;z-index:60}
 .panel{background:var(--paper);border-radius:22px;padding:1.4rem;width:min(100%,640px);position:relative}
 .panel h2{font-size:2rem;margin-bottom:1rem;padding-right:2.5rem}
 .panel .x-btn{top:10px;right:10px}
@@ -324,7 +385,7 @@ footer{background:var(--ink);color:var(--paper);padding:1.6rem 0 1.9rem;font-siz
 .row{display:flex;flex-wrap:wrap;gap:.6rem}
 .note{font-size:.92rem;margin-top:.9rem;opacity:.85;min-height:1.4em}
 /* battle page */
-body[data-view=battle],body[data-view=top]{background-color:var(--ink);color:var(--paper);background-image:radial-gradient(rgba(255,255,255,.08) 1.6px,transparent 1.8px)}
+body[data-view=battle],body[data-view=top]{background-color:var(--deep);color:var(--paper);background-image:radial-gradient(rgba(255,255,255,.08) 1.6px,transparent 1.8px)}
 body[data-view=battle] .tabs-top,body[data-view=top] .tabs-top{background:rgba(255,255,255,.1)}
 body[data-view=battle] .tabs-top a:hover,body[data-view=top] .tabs-top a:hover{background:rgba(255,255,255,.12)}
 body[data-view=battle] .tabs-top a[aria-current=page],body[data-view=top] .tabs-top a[aria-current=page]{background:var(--yellow);color:var(--ink)}
@@ -341,6 +402,24 @@ body[data-view=battle] footer,body[data-view=top] footer{border-top:2px solid rg
 .fighter label{font-family:var(--display);font-weight:400;font-size:1.8rem;line-height:1;margin-bottom:.9rem}
 .fighter .field{padding:.3rem .3rem .3rem 1rem}
 .fighter .field input{padding:.65rem .2rem}
+.fighter .field + .field{margin-top:.55rem}
+.sizes{display:inline-flex;gap:.3rem;margin-top:1.3rem;background:rgba(255,255,255,.1);padding:.3rem;border-radius:999px}
+.sizes button{border:0;background:none;color:var(--paper);font-weight:800;font-size:.95rem;padding:.45rem 1rem;border-radius:999px;white-space:nowrap}
+.sizes button:hover{background:rgba(255,255,255,.12)}
+.sizes button[aria-checked=true]{background:var(--yellow);color:var(--ink)}
+/* teams: stacked faces, every player's year a tap away */
+.avas{display:inline-flex;justify-content:center;flex:none}
+.avas .ava{margin-left:-14px}
+.avas .ava:first-child{margin-left:0}
+.ftr .avas .ava{width:60px;height:60px;font-size:1.55rem;border-width:3px}
+.side .avas .ava{width:40px;height:40px;font-size:1.05rem;margin-left:-12px}
+.side .avas .ava:first-child{margin-left:0}
+.ftr .cls{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftr .val.in{animation:pillPop .4s both}
+.opens{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-top:1rem;font-weight:700;font-size:.95rem}
+.opens .chip{border:0;font:inherit;font-weight:800;font-size:.9rem;padding:.35rem .8rem;border-radius:999px;color:var(--ink);cursor:pointer;max-width:12rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opens .chip.a{background:var(--pink)} .opens .chip.b{background:var(--mint)}
+.fnote{font-weight:700;font-size:.92rem;margin:-.4rem 0 1rem;opacity:.8}
 .vs-burst{grid-area:vs;width:124px;aspect-ratio:1;display:grid;place-items:center;background:var(--red);clip-path:polygon(50.0% 0.0%,58.7% 12.0%,71.7% 5.0%,74.3% 19.5%,89.1% 18.8%,85.1% 33.1%,98.7% 38.9%,89.0% 50.0%,98.7% 61.1%,85.1% 66.9%,89.1% 81.2%,74.3% 80.5%,71.7% 95.0%,58.7% 88.0%,50.0% 100.0%,41.3% 88.0%,28.3% 95.0%,25.7% 80.5%,10.9% 81.2%,14.9% 66.9%,1.3% 61.1%,11.0% 50.0%,1.3% 38.9%,14.9% 33.1%,10.9% 18.8%,25.7% 19.5%,28.3% 5.0%,41.3% 12.0%);transform:rotate(-8deg)}
 .vs-burst span{font-family:var(--display);font-size:2.6rem;line-height:1;color:var(--yellow);transform:rotate(8deg)}
 .fight-btn{grid-area:go;justify-self:center;min-width:17rem;font-size:1.3rem;padding:1rem 2rem;background:var(--yellow);color:var(--ink)}
@@ -382,6 +461,9 @@ body[data-view=battle] footer,body[data-view=top] footer{border-top:2px solid rg
 .lb-head{text-align:center;margin-bottom:1.8rem}
 .lb-head h1{font-size:clamp(2.8rem,7vw,5.4rem);color:var(--yellow)}
 .lb-head p{margin-top:.7rem;font-weight:600;font-size:1.1rem;opacity:.85}
+.lb-kinds{display:flex;width:max-content;gap:.3rem;margin:0 auto 1rem;background:rgba(255,255,255,.1);padding:.3rem;border-radius:999px}
+.lb-kinds button{border:0;background:none;color:var(--paper);font-weight:800;font-size:1rem;padding:.5rem 1.4rem;border-radius:999px}
+.lb-kinds button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
 .lb-cats{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap;max-width:52rem;margin:0 auto 1.4rem}
 .lb-cats button{border:2px solid rgba(255,255,255,.3);background:transparent;color:var(--paper);font-weight:700;font-size:.92rem;padding:.45rem .95rem;border-radius:999px;white-space:nowrap}
 .lb-cats button:hover{border-color:var(--paper)}
@@ -405,6 +487,9 @@ body[data-view=battle] footer,body[data-view=top] footer{border-top:2px solid rg
 .lb-add{max-width:36rem;margin:2.6rem auto 0;background:var(--pink);color:var(--ink);border-radius:22px;padding:1.3rem 1.3rem 1.4rem;transform:rotate(-1deg)}
 .lb-add label{font-family:var(--display);font-weight:400;font-size:1.7rem;line-height:1;margin-bottom:.5rem}
 .lb-add .hint{font-weight:600;font-size:.95rem;margin-bottom:.9rem;max-width:44ch}
+.lb-fhint{font-weight:600}
+.lb-fhint b{display:block;font-family:var(--display);font-weight:400;font-size:1.7rem;line-height:1;margin-bottom:.5rem}
+.lb-fhint a{font-weight:800}
 .lb-ok{margin-top:.8rem;background:var(--ink);color:var(--yellow);padding:.75rem 1rem;border-radius:14px;font-weight:700}
 body:not(.lb-on) [data-lb]{display:none}
 /* the fight: health bars, two fighters, a round at a time */
@@ -610,7 +695,6 @@ body:not(.lb-on) [data-lb]{display:none}
   .pk b{font-size:1.7rem}
   .pk span{font-size:.8rem}
   .pk::before{font-size:5.2rem}
-  .faq summary{font-size:1.15rem}
   .types{grid-template-columns:repeat(2,minmax(0,1fr))}
   .field{flex-wrap:wrap;border-radius:26px;padding:.4rem}
   .field .at{padding-left:.6rem}
@@ -646,6 +730,9 @@ body:not(.lb-on) [data-lb]{display:none}
   .ftr{padding:1.05rem .55rem .9rem;border-radius:20px;gap:.3rem}
   .ftr .ava{width:62px;height:62px;font-size:1.7rem;border-width:3px}
   .ftr .cls{font-size:.74rem}
+  .ftr .avas .ava{width:40px;height:40px;font-size:1.1rem;border-width:2.5px;margin-left:-11px}
+  .ftr .avas .ava:first-child{margin-left:0}
+  .sizes button{padding:.4rem .75rem;font-size:.86rem}
   .ftr .val{font-size:.86rem;padding:.2rem .55rem;min-height:2rem}
   .crown{width:50px;margin-left:-25px;top:-28px}
   .stamp{font-size:1.65rem;border-width:4px}
@@ -671,7 +758,7 @@ body:not(.lb-on) [data-lb]{display:none}
   .frame{border-radius:0;width:100vw;height:100dvh;box-shadow:none}
 }
 @media (prefers-reduced-motion:no-preference){ .bubble.live{animation:breathe 1.6s ease-in-out infinite} }
-@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important;scroll-behavior:auto!important} .sbg .fl,.sbg .rays{display:none} }
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important;scroll-behavior:auto!important} .sbg .sc,.sbg .shock{display:none} }
 @media (max-width:640px){ .sbg{display:none} }
 </style>
 </head>
@@ -780,19 +867,6 @@ body:not(.lb-on) [data-lb]{display:none}
   </div>
 </section>
 
-<section class="band-sec b-paper" id="rules">
-  <div class="inner">
-    <h2>How we count</h2>
-    <div class="faq">
-      <details><summary>What counts as a trade?</summary><p>Buying one coin with SOL or a dollar stablecoin (USDC, USDT, USD1), or selling it back, during <span data-year>2026</span>. Dollar trades are counted in SOL at that day’s SOL price. A coin swapped straight into another, or moved to a new address, takes its cost with it. Transfers and airdrops don’t count.</p></details>
-      <details><summary>How is profit worked out?</summary><p>Realized only, fees included. Bags you still hold don’t count unless the coin is dead. When part of a bag came in for free (an airdrop, or coins from before <span data-year>2026</span>), a sale counts only for the share you paid for. Dollar figures use today’s SOL price.</p></details>
-      <details><summary>What’s a rug?</summary><p>A coin you lost 80% or more on that’s now worth under $15K.</p></details>
-      <details><summary>What’s left on the table?</summary><p>What the coins you sold went on to be worth at their top, minus what you got for them. We check your 24 likeliest coins, so it’s a minimum.</p></details>
-      <details data-lb><summary>Who’s on the leaderboard?</summary><p>Every wallet wrapped on this site, in every list it qualifies for. The site reads each year off the chain itself and works it out again at most every six hours, so nobody can post made-up numbers. Want a wallet taken off? Ask the site owner.</p></details>
-      <details><summary>Is it safe?</summary><p>It only reads public data. There’s nothing to connect and nothing to sign.</p></details>
-    </div>
-  </div>
-</section>
 
 </div>
 
@@ -800,17 +874,29 @@ body:not(.lb-on) [data-lb]{display:none}
   <div class="inner">
     <div class="arena-head">
       <h1>Battle a friend</h1>
-      <p>Two wallets, both years, scored stat by stat.</p>
+      <p>One on one, or teams of up to four. Every stat is a round.</p>
+      <div class="sizes" role="radiogroup" aria-label="Players a side">
+        <button type="button" role="radio" data-size="1" aria-checked="true">1 v 1</button>
+        <button type="button" role="radio" data-size="2" aria-checked="false">2 v 2</button>
+        <button type="button" role="radio" data-size="3" aria-checked="false">3 v 3</button>
+        <button type="button" role="radio" data-size="4" aria-checked="false">4 v 4</button>
+      </div>
     </div>
     <form class="fight" id="battle-form" novalidate>
       <div class="fighter p1">
         <label for="b1">Player one</label>
         <div class="field"><span class="at" aria-hidden="true">@</span><input id="b1" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="you" maxlength="120"></div>
+        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b1-2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
+        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b1-3" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
+        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b1-4" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
       </div>
       <div class="vs-burst" aria-hidden="true"><span>VS</span></div>
       <div class="fighter p2">
         <label for="b2">Player two</label>
         <div class="field"><span class="at" aria-hidden="true">@</span><input id="b2" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="them" maxlength="120"></div>
+        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b2-2" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
+        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b2-3" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
+        <div class="field more" hidden><span class="at" aria-hidden="true">@</span><input id="b2-4" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="120"></div>
       </div>
       <button class="btn fight-btn" type="submit">Fight</button>
     </form>
@@ -824,9 +910,13 @@ body:not(.lb-on) [data-lb]{display:none}
   <div class="inner">
     <div class="lb-head">
       <h1>Leaderboard</h1>
-      <p>Every wallet wrapped here, ranked. The site reads each year off the chain itself, so nobody can type in their own numbers.</p>
+      <p>Every wallet wrapped here, and every fight. The site reads each year off the chain itself, so nobody can type in their own numbers.</p>
     </div>
-    <div class="lb-cats" role="group" aria-label="Rank by">
+    <div class="lb-kinds" role="group" aria-label="Which leaderboard">
+      <button type="button" data-kind="years" aria-pressed="true">Years</button>
+      <button type="button" data-kind="fights" aria-pressed="false">Fights</button>
+    </div>
+    <div class="lb-cats" role="group" aria-label="Rank by" data-for="years">
       <button type="button" data-cat="pnl" aria-pressed="true">Best year</button>
       <button type="button" data-cat="rekt" aria-pressed="false">Worst year</button>
       <button type="button" data-cat="fumble" aria-pressed="false">Biggest fumble</button>
@@ -836,8 +926,15 @@ body:not(.lb-on) [data-lb]{display:none}
       <button type="button" data-cat="trades" aria-pressed="false">Most trades</button>
       <button type="button" data-cat="rugs" aria-pressed="false">Most rugs</button>
     </div>
+    <div class="lb-cats" role="group" aria-label="Rank by" data-for="fights" hidden>
+      <button type="button" data-cat="fwins" aria-pressed="false">Most wins</button>
+      <button type="button" data-cat="frate" aria-pressed="false">Best record</button>
+      <button type="button" data-cat="fko" aria-pressed="false">Most K.O.s</button>
+      <button type="button" data-cat="fstreak" aria-pressed="false">Longest win streak</button>
+    </div>
     <div class="lb-card"><ol class="lb-list" id="lb-list" aria-live="polite"></ol></div>
     <p class="lb-note" id="lb-note"></p>
+    <p class="lb-add lb-fhint" id="lb-fhint" hidden><b>Get on this one</b>Fight someone on the <a href="#battle">Battle</a> page, one on one or in teams of up to four. Every player lands here, and each line-up counts once a day.</p>
     <form class="lb-add" id="lb-form" novalidate>
       <label for="lb-user">Not on it yet?</label>
       <p class="hint">Wrapping a year puts the wallet on the board by itself. To add one without the cards, paste a pump.fun username or wallet here.</p>
@@ -868,21 +965,7 @@ body:not(.lb-on) [data-lb]{display:none}
 
 <!-- story -->
 <div class="overlay" id="story" hidden role="dialog" aria-modal="true" aria-label="Your year, card by card">
-  <div class="sbg" aria-hidden="true">
-    <div class="rays"></div>
-    <svg class="fl" viewBox="0 0 64 40" style="--x:5%;--s:70px;--d:27s;--dl:-3s;--r:-25deg;color:var(--yellow)"><use href="#i-candy"/></svg>
-    <svg class="fl" viewBox="0 0 40 40" style="--x:15%;--s:44px;--d:33s;--dl:-19s;--r:10deg;color:var(--pink)"><use href="#i-mint"/></svg>
-    <i class="fl bb" style="--x:24%;--s:36px;--d:21s;--dl:-9s;--r:0deg"></i>
-    <svg class="fl" viewBox="0 0 30 30" style="--x:11%;--s:30px;--d:25s;--dl:-14s;--r:0deg;color:var(--yellow)"><use href="#i-pop"/></svg>
-    <svg class="fl" viewBox="0 0 64 40" style="--x:21%;--s:54px;--d:30s;--dl:-24s;--r:30deg;color:var(--mint)"><use href="#i-candy"/></svg>
-    <i class="fl bb" style="--x:3%;--s:22px;--d:17s;--dl:-6s;--r:0deg"></i>
-    <svg class="fl" viewBox="0 0 64 40" style="--x:76%;--s:62px;--d:29s;--dl:-11s;--r:20deg;color:var(--pink)"><use href="#i-candy"/></svg>
-    <svg class="fl" viewBox="0 0 40 40" style="--x:88%;--s:48px;--d:35s;--dl:-27s;--r:-15deg;color:var(--red)"><use href="#i-mint"/></svg>
-    <i class="fl bb" style="--x:71%;--s:30px;--d:20s;--dl:-2s;--r:0deg"></i>
-    <svg class="fl" viewBox="0 0 30 30" style="--x:93%;--s:28px;--d:23s;--dl:-16s;--r:0deg;color:var(--mint)"><use href="#i-pop"/></svg>
-    <svg class="fl" viewBox="0 0 64 40" style="--x:83%;--s:46px;--d:26s;--dl:-21s;--r:-35deg;color:var(--yellow)"><use href="#i-candy"/></svg>
-    <i class="fl bb" style="--x:95%;--s:40px;--d:24s;--dl:-12s;--r:0deg"></i>
-  </div>
+  <div class="sbg" aria-hidden="true"></div>
   <button class="nav-btn prev" type="button" data-nav="-1" aria-label="Previous card">&#8249;</button>
   <div class="frame" id="frame">
     <div class="bars" id="bars"></div>
@@ -892,6 +975,11 @@ body:not(.lb-on) [data-lb]{display:none}
     <div id="slide-host"></div>
   </div>
   <button class="nav-btn next" type="button" data-nav="1" aria-label="Next card">&#8250;</button>
+</div>
+
+<!-- the year on one screen, after the last card -->
+<div class="overlay scrim" id="recap" hidden role="dialog" aria-modal="true" aria-labelledby="recap-h">
+  <div class="panel recap" id="recap-body"></div>
 </div>
 
 <!-- share -->
@@ -915,8 +1003,9 @@ body:not(.lb-on) [data-lb]{display:none}
 </div>
 
 <!-- The ?v= number changes with every release, so browsers fetch the new scripts straight away. -->
-<script src="engine.js?v=1.9.0"></script>
-<script src="reader.js?v=1.9.0"></script>
-<script src="app.js?v=1.9.0"></script>
+<script src="engine.js?v=1.10.0"></script>
+<script src="reader.js?v=1.10.0"></script>
+<script src="fight.js?v=1.10.0"></script>
+<script src="app.js?v=1.10.0"></script>
 </body>
 </html>

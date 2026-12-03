@@ -40,7 +40,7 @@
   var dateLabel = function (iso) { return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
   var short = function (w) { return w ? w.slice(0, 4) + '…' + w.slice(-4) : ''; };
   var coinName = function (c) { return c.name || (c.symbol ? '$' + c.symbol : short(c.mint)); };
-  var handle = function (W) { return W.profile.username ? '@' + W.profile.username : short(W.wallet); };
+  var handle = function (W) { return W.teamName || (W.profile.username ? '@' + W.profile.username : short(W.wallet)); };
 
   /* ---------- API ---------- */
   var MESSAGES = {
@@ -57,6 +57,7 @@
     no_api: 'Lookups aren\u2019t switched on yet. Check back soon.',
     empty: 'No trades found for this wallet in ' + C.year + '. Check the username, or paste the wallet you actually trade from.',
     need_two: 'Enter two players: a pump.fun username or a wallet address for each.',
+    need_all: 'Fill in every player on both teams: a pump.fun username or a wallet address each.',
     same: 'That\u2019s the same wallet twice. Pick two different players.',
     paused: 'Wrapping is paused for a little while. Try again later.',
     slow_down: 'That\u2019s a lot of ranking from one place. Try again in an hour.',
@@ -286,10 +287,11 @@
   var f1 = function (n) { return n.toFixed(1); };
 
   // Profit as it built up over the year, one point a week: the line ends where the year ended.
-  function cumHtml(W) {
+  function cumHtml(W, w, h) {
     var v = W.pnl.weeks;
     if (!Array.isArray(v) || v.length < 2) return monthsHtml(W);           // a wrap saved before this chart existed
-    var w = 400, h = 176, top = 26, bot = 24, n = v.length;
+    w = w || 400; h = h || 176;
+    var top = 26, bot = 24, n = v.length;
     var hi = Math.max(0, Math.max.apply(null, v)), lo = Math.min(0, Math.min.apply(null, v));
     if (hi === lo) hi = lo + 1;
     var X = function (i) { return 6 + i / (n - 1) * (w - 12); };
@@ -342,7 +344,8 @@
 
   function buildSlides(W) {
     var S = [], T = W.totals, name = handle(W);
-    var add = function (bg, html, dark, extra) { S.push(Object.assign({ bg: bg, html: html, dark: !!dark }, extra || {})); };
+    // mood: the song under the card. scene: what the backdrop does behind it.
+    var add = function (bg, html, dark, extra) { S.push(Object.assign({ bg: bg, html: html, dark: !!dark, mood: 'groove', scene: 'rays' }, extra || {})); };
     var foot = '<div class="s-foot"><span>' + esc(C.brand) + ' ' + W.year + '</span><span>' + esc(name) + '</span></div>';
 
     // 1. cover
@@ -352,13 +355,13 @@
     add('yellow', '<div class="avatar"><span style="grid-area:1/1">' + esc((W.profile.username || 'P').slice(0, 1).toUpperCase()) + '</span>' + av + '</div>' +
       '<p class="s-kicker">' + esc(name) + '</p><h2 class="s-big" data-fit style="white-space:normal;font-size:4.2rem">Your ' + W.year + ' on pump.fun</h2>' +
       '<p class="s-sub">Wallet <b>' + esc(short(W.wallet)) + '</b>' + (W.profile.followers != null ? ' with <b>' + plural(W.profile.followers, 'follower') + '</b>' : '') + '.' +
-      (W.profile.portfolioUsd != null ? ' Holding <b>' + usd(W.profile.portfolioUsd) + '</b> today.' : '') + ' Tap to open the pack.</p>' + links + BUB + foot);
+      (W.profile.portfolioUsd != null ? ' Holding <b>' + usd(W.profile.portfolioUsd) + '</b> today.' : '') + ' Tap to open the pack.</p>' + links + BUB + foot, false, { mood: 'intro', scene: 'rays' });
 
     // 2. volume
     add('pink', '<p class="s-kicker">You showed up.</p><h2 class="s-big" data-fit data-count>' + plural(T.trades, 'trade') + '</h2>' +
       '<p class="s-sub">Across <b>' + plural(T.coins, 'coin') + '</b> on <b>' + plural(T.activeDays, 'different day') + '</b>. ' +
       '<b>' + sol(T.volume) + '</b> went through your wallet, ' + int(T.buys) + ' buys and ' + int(T.sells) + ' sells.' +
-      (W.notes.capped ? ' You hit the read limit, so this is your most recent ' + int(C.maxTx) + ' transactions.' : '') + '</p>' + BUB + foot);
+      (W.notes.capped ? ' You hit the read limit, so this is your most recent ' + int(C.maxTx) + ' transactions.' : '') + '</p>' + BUB + foot, false, { mood: 'intro', scene: 'pulse' });
 
     // 3. calendar
     var facts = '';
@@ -366,7 +369,7 @@
     facts += '<li>Longest streak <b>' + plural(W.time.streak, 'day') + ' in a row</b></li>';
     if (W.time.peakHour != null) facts += '<li>Favourite hour <b>' + hourLabel(W.time.peakHour) + '</b></li>';
     add('paper', '<p class="s-kicker">Your year, one square per day.</p><div style="margin-top:1.4rem">' + calendarHtml(W) + '</div><ul class="facts">' + facts + '</ul>' +
-      '<div class="s-art">' + hoursHtml(W) + '</div><p class="s-sub" style="margin-top:1.1rem">' + (W.time.peakHour != null && (W.time.peakHour >= 22 || W.time.peakHour <= 4) ? 'Peak hours in the dead of night. Sleep is for people without bags.' : 'Darker squares mean more trades. The bars show when in the day you made them.') + '</p>' + foot);
+      '<div class="s-art">' + hoursHtml(W) + '</div><p class="s-sub" style="margin-top:1.1rem">' + (W.time.peakHour != null && (W.time.peakHour >= 22 || W.time.peakHour <= 4) ? 'Peak hours in the dead of night. Sleep is for people without bags.' : 'Darker squares mean more trades. The bars show when in the day you made them.') + '</p>' + foot, false, { scene: 'grid' });
 
     // 4. profit and loss, with the year's line
     var up = W.pnl.sol >= 0;
@@ -376,7 +379,7 @@
       (W.pnl.open ? '; the ' + plural(W.pnl.open, 'bag') + ' you still hold ' + (W.pnl.open === 1 ? 'doesn’t' : 'don’t') + ' count.' : '.') + '</p>' +
       '<ul class="facts">' + (W.pnl.bestDay ? '<li>Best day <b>' + dateLabel(W.pnl.bestDay.date) + ', ' + sol(W.pnl.bestDay.sol, true) + '</b></li>' : '') +
       (W.pnl.worstDay ? '<li>Worst day <b>' + dateLabel(W.pnl.worstDay.date) + ', ' + sol(W.pnl.worstDay.sol) + '</b></li>' : '') + '</ul>' +
-      '<div class="s-art s-push">' + cumHtml(W) + '</div>' + foot, !up);
+      '<div class="s-art s-push">' + cumHtml(W) + '</div>' + foot, !up, { mood: up ? 'win' : 'dark', scene: up ? 'confetti' : 'rain' });
 
     // 5. month by month
     var traded = (W.pnl.monthTrades || []).filter(function (n) { return n > 0; }).length;
@@ -389,23 +392,23 @@
         '<h2 class="s-big" data-fit>' + (bm ? MONTHS[bm.month] : 'all red') + '</h2>' +
         '<p class="s-sub">' + (bm ? '<b>' + sol(bm.sol, true) + '</b> in one month.' + (wm ? ' ' + MONTHS[wm.month] + ' took <b>' + sol(-wm.sol) + '</b> back.' : ' Not one month in the red.') :
           'Not a single green month. Next year has to be better.') + '</p>' +
-        '<ul class="facts">' + mf + '</ul><div class="s-art s-push">' + monthsHtml(W) + '</div>' + foot);
+        '<ul class="facts">' + mf + '</ul><div class="s-art s-push">' + monthsHtml(W) + '</div>' + foot, false, { scene: 'bars' });
     }
 
     // 6. win rate
     add('ink', '<p class="s-kicker">Your win rate</p><h2 class="s-big" data-fit data-count>' + Math.round(W.win.rate * 100) + '%</h2>' +
       '<p class="s-sub"><b>' + plural(W.win.wins, 'winner') + '</b> and <b>' + plural(W.win.losses, 'loser') + '</b> out of ' + plural(W.win.closed, 'finished coin') + '.</p>' +
-      '<div class="s-art">' + pipsHtml(W.win.rate) + '</div>' + foot, true);
+      '<div class="s-art">' + pipsHtml(W.win.rate) + '</div>' + foot, true, { scene: 'stars' });
 
     // 7. best trade
     if (W.best) add('yellow', '<p class="s-kicker">Your best trade</p>' + coinChip(W.best) + '<h2 class="s-big" data-fit data-count>' + sol(W.best.pnl, true) + '</h2>' +
       '<p class="s-sub"><b>' + sol(W.best.cost) + '</b> in' + (W.best.mult ? ', <b>' + (W.best.mult >= 10 ? Math.round(W.best.mult) : W.best.mult.toFixed(1)) + 'x</b> back' : '') +
-      (W.best.hold ? ', held for ' + dur(W.best.hold) : '') + '. Frame this one.</p>' + BUB + foot);
+      (W.best.hold ? ', held for ' + dur(W.best.hold) : '') + '. Frame this one.</p>' + BUB + foot, false, { mood: 'win', scene: 'confetti' });
 
     // 8. worst trade
     if (W.worst) add('red', '<p class="s-kicker">And your worst</p>' + coinChip(W.worst) + '<h2 class="s-big" data-fit data-count>' + sol(W.worst.pnl) + '</h2>' +
       '<p class="s-sub"><b>' + sol(W.worst.cost) + '</b> in, <b>' + sol(Math.max(0, W.worst.cost + W.worst.pnl)) + '</b> back.' +
-      (W.worst.dead ? ' The coin is dead now.' : '') + ' We don’t have to talk about it.</p>' + BURST + foot, true);
+      (W.worst.dead ? ' The coin is dead now.' : '') + ' We don’t have to talk about it.</p>' + BURST + foot, true, { mood: 'dark', scene: 'rain' });
 
     // 9. the coins you lived in: where most of the SOL went
     var vol = (W.top.volume || []).filter(function (c) { return c.vol > 0; });
@@ -416,7 +419,7 @@
         '<ol class="vols">' + vol.map(function (c, i) {
           return '<li style="--w:' + Math.max(3, Math.round(c.vol / vmax * 100)) + '%;--i:' + i + '"><span class="vn">' + esc(coinName(c)) + '</span>' +
             '<span class="vv">' + sol(c.vol) + '</span><i aria-hidden="true"></i><small class="' + (c.pnl < 0 ? 'neg' : '') + '">' + sol(c.pnl || 0, true) + ' net</small></li>';
-        }).join('') + '</ol>' + foot);
+        }).join('') + '</ol>' + foot, false, { scene: 'swirl' });
     }
 
     // 10. rugs
@@ -424,7 +427,7 @@
     add('ink', '<p class="s-kicker">Bubbles that popped on you</p><h2 class="s-big" data-fit data-count>' + plural(W.rugs.count, 'rug') + '</h2>' +
       '<p class="s-sub">' + (W.rugs.count ? '<b>' + sol(W.rugs.sol) + '</b> gone. Each one took 80% or more off you and the coin is now worth under $15K.' : 'Not one. Either you’re careful or you’re the one doing the rugging.') + '</p>' +
       '<ul class="facts">' + W.rugs.worst.map(function (c) { return '<li>' + esc(coinName(c)) + ' <b>' + sol(c.pnl) + '</b></li>'; }).join('') + '</ul>' +
-      '<div class="s-art s-push"><div class="pops" style="color:var(--pink)">' + pops + '</div></div>' + foot, true);
+      '<div class="s-art s-push"><div class="pops" style="color:var(--pink)">' + pops + '</div></div>' + foot, true, { mood: 'dark', scene: 'bubbles' });
 
     // 11. left on the table, and the one that got away
     if (W.fumble) {
@@ -435,12 +438,12 @@
         '<p class="s-sub">' + (atV && topV ? 'The worst one: you sold <b>' + esc(sym) + '</b> at <b>' + atV + '</b>. It went to <b>' + topV + '</b>.' :
           'Mostly on <b>' + esc(coinName(Fm.coin)) + '</b>.') + '</p>' +
         (chart ? '<ul class="facts"><li>Coins you sold before the top <b>' + int(Fm.coins) + '</b></li></ul><div class="s-art s-push">' + chart + '</div>' :
-          '<ul class="facts"><li>Coins you sold before the top <b>' + int(Fm.coins) + '</b></li><li>You sold ' + esc(sym) + ' for <b>' + usd(Fm.soldUsd) + '</b></li><li>Worth at the top <b>' + usd(Fm.usd + Fm.soldUsd) + '</b></li></ul>' + BURST) + foot);
+          '<ul class="facts"><li>Coins you sold before the top <b>' + int(Fm.coins) + '</b></li><li>You sold ' + esc(sym) + ' for <b>' + usd(Fm.soldUsd) + '</b></li><li>Worth at the top <b>' + usd(Fm.usd + Fm.soldUsd) + '</b></li></ul>' + BURST) + foot, false, { mood: 'tense', scene: 'money' });
     }
 
     // 12. most aped
     if (W.aped) add('yellow', '<p class="s-kicker">The one you couldn’t leave alone</p>' + coinChip(W.aped) + '<h2 class="s-big" data-fit data-count>' + plural(W.aped.trades, 'trade') + '</h2>' +
-      '<p class="s-sub">' + int(W.aped.buys) + ' buys and ' + int(W.aped.sells) + ' sells on one coin, for a net <b>' + sol(W.aped.pnl || 0, true) + '</b>.</p>' + BUB + foot);
+      '<p class="s-sub">' + int(W.aped.buys) + ' buys and ' + int(W.aped.sells) + ' sells on one coin, for a net <b>' + sol(W.aped.pnl || 0, true) + '</b>.</p>' + BUB + foot, false, { scene: 'rays' });
 
     // 13. hold time
     if (W.hold.median != null) {
@@ -449,18 +452,18 @@
       if (W.hold.fastest) hf += '<li>Fastest flip <b>' + dur(W.hold.fastest.hold) + ' on ' + esc(coinName(W.hold.fastest)) + '</b></li>';
       if (W.hold.longest) hf += '<li>Longest hold <b>' + dur(W.hold.longest.hold) + ' on ' + esc(coinName(W.hold.longest)) + '</b></li>';
       add('paper', '<p class="s-kicker">You usually held a coin for</p><h2 class="s-big" data-fit data-count>' + dur(W.hold.median) + '</h2>' +
-        '<p class="s-sub">' + (W.hold.median < 600 ? 'Blink and you were out.' : W.hold.median < 86400 ? 'Long enough to hope. Not long enough to learn.' : 'Conviction, or just forgot the tab was open.') + '</p><ul class="facts">' + hf + '</ul>' + BUB + foot);
+        '<p class="s-sub">' + (W.hold.median < 600 ? 'Blink and you were out.' : W.hold.median < 86400 ? 'Long enough to hope. Not long enough to learn.' : 'Conviction, or just forgot the tab was open.') + '</p><ul class="facts">' + hf + '</ul>' + BUB + foot, false, { scene: 'grid' });
     }
 
     // 14. dev record
     if (W.dev && W.dev.count) add('mint', '<p class="s-kicker">You also launched</p><h2 class="s-big" data-fit data-count>' + plural(W.dev.count, 'coin') + '</h2>' +
       '<ul class="facts"><li>Graduated <b>' + int(W.dev.graduated) + ' of ' + int(W.dev.count) + '</b></li>' +
       (W.dev.best && W.dev.best.peak ? '<li>Best peak <b>' + esc(W.dev.best.name || W.dev.best.symbol || 'your coin') + ' at ' + usd(W.dev.best.peak) + '</b></li>' : '') +
-      '<li>Launched all-time <b>' + plural(W.dev.lifetime, 'coin') + '</b></li></ul>' + BUB + foot);
+      '<li>Launched all-time <b>' + plural(W.dev.lifetime, 'coin') + '</b></li></ul>' + BUB + foot, false, { scene: 'stars' });
 
     // 15. fees
     add('ink', '<p class="s-kicker">You tipped the network</p><h2 class="s-big" data-fit data-count>' + sol(T.fees) + '</h2>' +
-      '<p class="s-sub">In fees across <b>' + plural(T.tx, 'transaction') + '</b>' + (T.failed ? ', <b>' + int(T.failed) + '</b> of which failed and charged you anyway' : '') + '. Validators say thanks.</p>' + BUB + foot, true);
+      '<p class="s-sub">In fees across <b>' + plural(T.tx, 'transaction') + '</b>' + (T.failed ? ', <b>' + int(T.failed) + '</b> of which failed and charged you anyway' : '') + '. Validators say thanks.</p>' + BUB + foot, true, { scene: 'pulse' });
 
     // 16. the end: who you are, the year in six numbers, and what to do next
     var tile = function (k, v, cls, sub) {
@@ -476,7 +479,7 @@
       '<div class="end-btns"><button class="btn post" type="button" data-post>Post on X</button>' +
         '<button class="btn ghost" type="button" data-share>Share image</button><button class="btn ghost" type="button" data-battle>Battle a friend</button>' +
         '<button class="btn ghost" type="button" data-again>Watch again</button><button class="btn ghost" type="button" data-another>Wrap another</button></div>' +
-      '<p class="end-note" data-endnote role="status"></p>' + foot, false, { end: true });
+      '<p class="end-note" data-endnote role="status"></p>' + foot, false, { end: true, mood: 'finale', scene: 'confetti' });
     return S;
   }
 
@@ -526,7 +529,9 @@
       else { old.classList.remove('play', 'in', 'in-back', 'first'); old.classList.add(dir < 0 ? 'out-back' : 'out'); setTimeout(function () { old.remove(); }, 520); }
     }
     frame.style.color = s.dark ? 'var(--paper)' : 'var(--ink)';
-    story.style.setProperty('--glow', GLOW[s.bg] || GLOW.pink);          // the backdrop takes the card's colour
+    story.style.setProperty('--glow', GLOW[s.bg] || GLOW.pink);          // the backdrop takes the card's colour...
+    Backdrop.show(s.scene, dir);                                         // ...and does something different for each card
+    Sound.music(s.mood);
     $$('i', bars).forEach(function (b, n) { b.firstChild.style.width = n < st.i ? '100%' : '0'; });
     fitText(el);
     if (!calm) countUp(el);
@@ -537,7 +542,55 @@
     $('#story .nav-btn.next').setAttribute('aria-label', last ? 'Finish' : 'Next card');
     $('#story .nav-btn.next').classList.toggle('fin', last);
   }
-  var GLOW = { yellow: '#FFE14A', pink: '#FF6FB1', paper: '#FFD3E6', mint: '#19C29B', red: '#DE2530', ink: '#E9408C' };
+  var GLOW = { yellow: '#FFE14A', pink: '#FF6FB1', paper: '#FFF8FB', mint: '#5CF0C8', red: '#FF5A5F', ink: '#A99BFF' };
+
+  /* ---------- the backdrop behind the cards ---------- */
+  // A different scene for each card (a sunburst with sweets, sonar rings, a grid, confetti, rain,
+  // bars, a giant peppermint, bills flying off, bubbles, stars), cross-faded, in the colour of the
+  // card, with a shock ring every time the card changes. Only the scene on show moves. On a phone
+  // the card fills the screen, so nothing is built; with reduced motion only the glow stays.
+  var Backdrop = (function () {
+    var box = $('#story .sbg'), built = false, cur = '';
+    var R = function (a, b) { return a + Math.random() * (b - a); }, f0 = function (n) { return n.toFixed(0); }, f1 = function (n) { return n.toFixed(1); };
+    var COL = ['var(--yellow)', 'var(--pink)', 'var(--paper)', 'var(--mint-hi)', 'var(--yellow)', 'var(--pink-deep)'];
+    var many = function (n, fn) { var o = ''; for (var i = 0; i < n; i++) o += fn(i); return o; };
+    var sweet = function (i) {                                           // a wrapped sweet, a peppermint, a bubble or a sparkle drifting up the sides
+      var x = i % 2 ? R(70, 96) : R(2, 28), k = i % 4, st = '--x:' + f1(x) + '%;--s:' + f0(k === 2 ? R(22, 40) : R(30, 70)) + 'px;--d:' + f1(R(18, 34)) + 's;--dl:-' + f1(R(0, 30)) + 's;--r:' + f0(R(-40, 40)) + 'deg;color:' + COL[i % COL.length];
+      if (k === 2) return '<i class="fl bb" style="' + st + '"></i>';
+      return '<svg class="fl" viewBox="' + (k === 0 ? '0 0 64 40' : k === 1 ? '0 0 40 40' : '0 0 30 30') + '" style="' + st + '"><use href="#i-' + (k === 0 ? 'candy' : k === 1 ? 'mint' : 'pop') + '"/></svg>';
+    };
+    function build() {
+      if (built || !box) return;
+      built = true;
+      box.innerHTML =
+        '<div class="sc" data-s="rays"><div class="rays"></div>' + many(12, sweet) + '</div>' +
+        '<div class="sc" data-s="pulse">' + many(5, function (i) { return '<i style="animation-delay:-' + f1(i * 0.96) + 's"></i>'; }) + '</div>' +
+        '<div class="sc" data-s="grid"><div class="sky"></div><div class="floor"></div></div>' +
+        '<div class="sc" data-s="confetti">' + many(46, function (i) {
+          return '<i style="--x:' + f1(R(0, 100)) + '%;--w:' + f0(R(8, 15)) + 'px;--c:' + COL[i % COL.length] + ';--dx:' + f0(R(-120, 120)) + 'px;--r:' + f0(R(-720, 720)) + 'deg;--d:' + f1(R(4, 8)) + 's;--dl:-' + f1(R(0, 8)) + 's' + (i % 3 ? '' : ';border-radius:50%') + '"></i>'; }) + '</div>' +
+        '<div class="sc" data-s="rain">' + many(40, function () {
+          return '<i style="--x:' + f1(R(-10, 110)) + '%;--h:' + f0(R(60, 160)) + 'px;--d:' + f1(R(0.7, 1.5)) + 's;--dl:-' + f1(R(0, 1.5)) + 's"></i>'; }) + '</div>' +
+        '<div class="sc" data-s="bars">' + many(30, function () { return '<i style="--h:' + R(0.35, 1).toFixed(2) + ';--d:' + f1(R(0.5, 1.4)) + 's;--dl:-' + f1(R(0, 1.4)) + 's"></i>'; }) + '</div>' +
+        '<div class="sc" data-s="swirl"><div class="pep"></div><div class="pep two"></div></div>' +
+        '<div class="sc" data-s="money">' + many(16, function (i) {
+          return '<b style="--x:' + f1(i % 2 ? R(68, 94) : R(2, 26)) + '%;--dx:' + f0(R(-160, 160)) + 'px;--r:' + f0(R(-30, 30)) + 'deg;--d:' + f1(R(6, 11)) + 's;--dl:-' + f1(R(0, 11)) + 's">$</b>'; }) + '</div>' +
+        '<div class="sc" data-s="bubbles">' + many(18, function () {
+          return '<i style="--x:' + f1(R(0, 96)) + '%;--s:' + f0(R(30, 110)) + 'px;--dx:' + f0(R(-60, 60)) + 'px;--d:' + f1(R(5, 10)) + 's;--dl:-' + f1(R(0, 10)) + 's"></i>'; }) + '</div>' +
+        '<div class="sc" data-s="stars">' + many(34, function (i) {
+          return '<i style="--x:' + f1(R(1, 97)) + '%;--y:' + f1(R(2, 94)) + '%;--s:' + f0(R(10, 34)) + 'px;--c:' + COL[i % COL.length] + ';--d:' + f1(R(1.6, 3.6)) + 's;--dl:-' + f1(R(0, 3.6)) + 's"></i>'; }) + '</div>' +
+        '<i class="shock"></i>';
+    }
+    var wide = function () { return !window.matchMedia || window.matchMedia('(min-width: 641px)').matches; };
+    function show(scene) {
+      if (!box || reduceMotion || !wide()) return;
+      build();
+      scene = scene || 'rays';
+      if (scene !== cur) { cur = scene; $$('.sc', box).forEach(function (el) { el.classList.toggle('on', el.dataset.s === scene); }); }
+      var sh = $('.shock', box);
+      sh.classList.remove('go'); box.classList.remove('kick'); void sh.offsetWidth; sh.classList.add('go'); box.classList.add('kick');
+    }
+    return { show: show, scene: function () { return cur; } };
+  })();
   function setPaused(on) {
     st.userPaused = on;
     var btn = $('#story-pause'); btn.setAttribute('aria-pressed', String(on)); btn.setAttribute('aria-label', on ? 'Play' : 'Pause');
@@ -555,10 +608,10 @@
     st.start = now;
     st.raf = requestAnimationFrame(tick);
   }
-  // Next on the last card closes the story: that's the end of the year.
+  // Next on the last card ends the story and puts the whole year on one screen.
   function go(d) {
     var n = st.i + d;
-    if (n >= st.slides.length) { closeStory(); return; }
+    if (n >= st.slides.length) { var W = st.W; closeStory(true); openRecap(W); return; }
     if (n < 0) return;
     st.i = n; renderSlide(d);
   }
@@ -569,13 +622,13 @@
     host.innerHTML = ''; setPaused(false);
     renderSlide(1);
     cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(tick);
-    Sound.mode('full'); Sound.music('wrap'); paintSound();
+    Sound.mode('full'); paintSound();
     $('#story-close').focus();
   }
-  function closeStory() {
+  function closeStory(keepMusic) {
     if (story.hidden) return;
     cancelAnimationFrame(st.raf); story.hidden = true; document.body.style.overflow = '';
-    Sound.music(false);
+    if (!keepMusic) Sound.music(false);
     if (st.lastFocus && st.lastFocus.focus && st.lastFocus.isConnected) st.lastFocus.focus();
   }
   var downAt = 0;
@@ -590,7 +643,7 @@
   frame.addEventListener('click', function (e) {
     var t = e.target;
     if (t.closest('#story-pause')) { setPaused(!st.userPaused); return; }
-    if (t.closest('[data-post]')) { postOnX(st.W); return; }
+    if (t.closest('[data-post]')) { postOnX(st.W, $('[data-endnote]', host.lastElementChild)); return; }
     if (t.closest('[data-share]')) { openShare(st.W); return; }
     if (t.closest('[data-battle]')) { challenge(st.W); return; }
     if (t.closest('[data-again]')) { st.i = 0; renderSlide(-1); return; }
@@ -605,6 +658,7 @@
   $$('[data-nav]').forEach(function (b) { b.addEventListener('click', function () { go(Number(b.dataset.nav)); }); });
   document.addEventListener('keydown', function (e) {
     if (!$('#share').hidden) { if (e.key === 'Escape') closePanels(); return; }
+    if (!recap.hidden) { if (e.key === 'Escape') closeRecap(); return; }
     if (story.hidden) return;
     if (e.key === 'ArrowRight') go(1);
     else if (e.key === ' ' && !(e.target.closest && e.target.closest('a,button'))) { e.preventDefault(); setPaused(!st.userPaused); }
@@ -616,7 +670,7 @@
   }, true);
 
   /* ---------- share card ---------- */
-  var INK = '#1B1464', YELLOW = '#FFE14A', PINK = '#FF6FB1', PAPER = '#FFF8FB', RED = '#DE2530', MINT = '#0E9C7B';
+  var INK = '#1B1464', YELLOW = '#FFE14A', PINK = '#FF6FB1', PAPER = '#FFF8FB', RED = '#DE2530', MINT = '#0E9C7B', GREEN = '#19C29B', DEEP = '#0B3A31';
   var DISP = '"Bagel Fat One","Archivo Black","Arial Black",sans-serif', BODY = '"Gabarito","DM Sans",system-ui,sans-serif';
 
   function fitFont(g, text, maxW, size, family, weight) {
@@ -648,7 +702,7 @@
     g.fillStyle = YELLOW; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(255,255,255,.4)';
     for (var yy = 12; yy < h; yy += 26) for (var xx = 12; xx < w; xx += 26) { g.beginPath(); g.arc(xx, yy, 3, 0, 6.3); g.fill(); }
-    g.fillStyle = PINK; zigzag(g, w, 22 * k, 16 * k, true); g.save(); g.translate(0, h); g.scale(1, -1); zigzag(g, w, 22 * k, 16 * k, true); g.restore();
+    g.fillStyle = GREEN; zigzag(g, w, 22 * k, 16 * k, true); g.save(); g.translate(0, h); g.scale(1, -1); zigzag(g, w, 22 * k, 16 * k, true); g.restore();
 
     var pad = X ? 70 : 84, y = X ? 112 : 250;
     g.textBaseline = 'alphabetic'; g.fillStyle = INK;
@@ -722,8 +776,7 @@
       cv.toBlob(function (b) { if (endShot.W === W) endShot.blob = b; }, 'image/png');
     }).catch(function () {});
   }
-  async function postOnX(W) {
-    var slide = host.lastElementChild, note = slide && $('[data-endnote]', slide);
+  async function postOnX(W, note) {
     var say = function (html) { if (note) note.innerHTML = html; };
     var text = shareText(W), url = xIntent(text), blob = endShot.W === W ? endShot.blob : null;
     if (blob && coarse && navigator.canShare && window.File) {
@@ -743,7 +796,7 @@
     else say(copied ? 'Your card is copied. Paste it into the post with Ctrl+V (⌘V on a Mac).' : 'Use Share image to save your card, then add it to the post.');
   }
   function openFightShare(F) { shareState.fight = F; showShare('Share this fight', fightText(F)); }
-  function closePanels() { share.hidden = true; st.paused = false; st.start = performance.now(); if (story.hidden) document.body.style.overflow = ''; }
+  function closePanels() { share.hidden = true; st.paused = false; st.start = performance.now(); if (story.hidden && recap.hidden) document.body.style.overflow = ''; }
   $$('[data-close]').forEach(function (b) { b.addEventListener('click', closePanels); });
   $$('.scrim').forEach(function (s) { s.addEventListener('click', function (e) { if (e.target === s) closePanels(); }); });
   $$('[data-fmt]').forEach(function (b) {
@@ -771,18 +824,17 @@
   });
 
   /* ---------- sound: made in the browser, no audio files ---------- */
-  // Two original loops built from oscillators and noise with Web Audio, no audio files:
-  //   fight: A minor, 150 BPM. Four-on-the-floor kick, backbeat snare, hats, a plucked bass, and a
-  //          square-wave arpeggio that joins the second time round.
-  //   wrap:  C major, 112 BPM, under the year's cards. A soft kick, claps, a bouncy bass and warm
-  //          chords; a shaker and a plucked arpeggio join the second time round, a bell tune the third.
-  // Plus the fight's whooshes, hits, bells and stingers. Browsers only allow sound after a click,
-  // so nothing plays until one; on or off is remembered.
+  // Original loops built from oscillators and noise with Web Audio, nothing downloaded. Under the
+  // cards the song follows the card: a bright one to open, an easy groove for the numbers, a big
+  // one for wins, a dark one for losses and rugs, a tense one for what got away, and a finale.
+  // Songs cross-fade into each other. The battle page has its own, with the hits and bells.
+  // Browsers only allow sound after a click, so nothing plays until one. Muting pauses the music
+  // instead of stopping it, so it carries on from the same spot; on or off is remembered.
   var Sound = (function () {
     var KEY = 'pw:sound', on = true;
     try { on = localStorage.getItem(KEY) !== 'off'; } catch (_) {}
-    var ctx = null, master, musicBus, musicTone, sfxBus, echo, noiseBuf, seq = null, stopping = null, want = null, soft = false;
-    var listeners = [];
+    var ctx = null, master, musicBus, musicTone, sfxBus, echo, noiseBuf, want = null, soft = false, seqs = [], timer = 0, sleeping = 0;
+    var listeners = [], XF = 1.1;
     var changed = function () { listeners.forEach(function (fn) { try { fn(); } catch (_) {} }); };
 
     function init() {
@@ -805,6 +857,7 @@
       var d = noiseBuf.getChannelData(0);
       for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       ctx.onstatechange = function () { changed(); if (running() && on && want) startLoop(); };
+      if (!on) ctx.suspend().catch(function () {});
       return ctx;
     }
     function running() { return !!ctx && ctx.state === 'running'; }
@@ -845,89 +898,205 @@
       s.connect(bq); bq.connect(g); g.connect(dest);
       s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.05);
     }
-    // a held chord note: two voices a few cents apart, slow in and out
-    function pad(f, t, dur, vol) {
+    // a held note: quick in, a little decay, out at the end
+    function held(type, f, t, dur, vol, out, cut) {
+      var o = ctx.createOscillator(), g = ctx.createGain(), bq = ctx.createBiquadFilter();
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      bq.type = 'lowpass'; bq.frequency.value = cut;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(vol * 0.55, t + Math.max(0.05, dur * 0.7));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.1);
+      o.connect(bq); bq.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.15);
+      return g;
+    }
+    // a chord note held for a bar: two voices a few cents apart, slow in and out
+    function pad(f, t, dur, vol, out, wave, cut) {
       var g = ctx.createGain(), bq = ctx.createBiquadFilter();
-      bq.type = 'lowpass'; bq.frequency.value = 1700;
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.35);
-      g.gain.setValueAtTime(vol, t + dur - 0.3); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.25);
+      bq.type = 'lowpass'; bq.frequency.value = cut || 1700;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.3);
+      g.gain.setValueAtTime(vol, t + Math.max(0.35, dur - 0.3)); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.25);
       [-6, 6].forEach(function (c) {
-        var o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = c;
+        var o = ctx.createOscillator(); o.type = wave || 'triangle'; o.frequency.value = f; o.detune.value = c;
         o.connect(bq); o.start(t); o.stop(t + dur + 0.3);
       });
-      bq.connect(g); g.connect(musicBus);
+      bq.connect(g); g.connect(out);
     }
-    function bell(f, t) {
-      tone('sine', f, 0, t, 0.9, 0.085, musicBus).connect(echo);
-      tone('sine', f * 2.76, 0, t, 0.16, 0.016, musicBus);
-      tone('triangle', f * 2, 0, t, 0.28, 0.012, musicBus);
+    function bell(f, t, out, vol) {
+      vol = vol || 0.085;
+      tone('sine', f, 0, t, 0.9, vol, out).connect(echo);
+      tone('sine', f * 2.76, 0, t, 0.16, vol * 0.19, out);
+      tone('triangle', f * 2, 0, t, 0.28, vol * 0.14, out);
     }
-    function clap(t) {
-      hiss(t, 0.018, 0.3, musicBus, 'bandpass', 1150, 0, 0.9);
-      hiss(t + 0.011, 0.018, 0.26, musicBus, 'bandpass', 1150, 0, 0.9);
-      hiss(t + 0.022, 0.13, 0.28, musicBus, 'bandpass', 1250, 900, 0.8);
+    // drums
+    var kick = function (t, out, v) { tone('sine', 150, 45, t, 0.27, 0.9 * (v || 1), out); };
+    var snare = function (t, out, v) { v = v || 1; hiss(t, 0.14, 0.42 * v, out, 'highpass', 1500); tone('triangle', 210, 160, t, 0.08, 0.22 * v, out); };
+    var clap = function (t, out, v) {
+      v = v || 1;
+      hiss(t, 0.018, 0.3 * v, out, 'bandpass', 1150, 0, 0.9); hiss(t + 0.011, 0.018, 0.26 * v, out, 'bandpass', 1150, 0, 0.9);
+      hiss(t + 0.022, 0.13, 0.28 * v, out, 'bandpass', 1250, 900, 0.8);
+    };
+    var hat = function (t, out, v) { hiss(t, 0.03, v || 0.07, out, 'highpass', 7500); };
+    var ohat = function (t, out, v) { hiss(t, 0.11, v || 0.09, out, 'highpass', 7000); };
+    var shaker = function (t, out, v) { hiss(t, 0.035, v || 0.04, out, 'highpass', 6500); };
+    var rim = function (t, out, v) { tone('square', 1700, 0, t, 0.03, v || 0.05, out, ['bandpass', 1900]); };
+    var crash = function (t, out, v) { hiss(t, 1.3, v || 0.15, out, 'highpass', 5200, 2600); };
+
+    // Notes by name: hz('F#5').
+    function hz(n) {
+      var m = /^([A-G])(#|b)?(\d)$/.exec(n);
+      return 440 * Math.pow(2, ({ C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (Number(m[3]) - 4) * 12) / 12);
+    }
+    // A song written down: chords (bass root, chord notes, arpeggio notes), 16-step drum patterns,
+    // and parts that say when they play. Note names become frequencies once, here.
+    function song(o) {
+      o.chords = o.chords.map(function (c) { return { root: hz(c[0]), pad: (c[1] || []).map(hz), arp: (c[2] || c[1] || []).map(hz) }; });
+      if (o.lead) o.lead.tunes = o.lead.tunes.map(function (tune) { return tune.map(function (bar) { return bar.map(function (n) { return [n[0], hz(n[1]), n[2] || 2]; }); }); });
+      o.steps = o.chords.length * 16;
+      return o;
+    }
+    var hit = function (pat, s) { return !!pat && pat.charAt(s) === 'x'; };
+    function bassNote(B, f, t, dur, out) {
+      if (B.wave === 'saw') tone('sawtooth', f, 0, t, dur, B.vol, out, ['lowpass', B.cut || 900, 260]);
+      else if (B.wave === 'sub') { tone('sine', f, 0, t, dur, B.vol, out); tone('triangle', f * 2, 0, t, dur * 0.7, B.vol * 0.22, out); }
+      else if (B.wave === 'pulse') tone('square', f, 0, t, dur, B.vol, out, ['lowpass', B.cut || 650]);
+      else { tone('triangle', f, 0, t, dur, B.vol, out); tone('square', f, 0, t, dur * 0.7, 0.025, out, ['lowpass', 700]); }
+    }
+    function leadNote(L, f, t, dur, out) {
+      if (L.wave === 'bell') { bell(f, t, out, L.vol); return; }
+      if (L.wave === 'pluck') { tone('triangle', f, 0, t, Math.min(dur, 0.7), L.vol, out, ['lowpass', L.cut || 2600]).connect(echo); return; }
+      held(L.wave === 'saw' ? 'sawtooth' : 'square', f, t, dur, L.vol, out, L.cut || 3200).connect(echo);
+    }
+    function songStep(S, step, t, loops, len, out) {
+      var n = S.chords.length, bar = (step >> 4) % n, s = step & 15, ch = S.chords[bar], D = S.drums || {}, v = D.v || {};
+      if (S.swing && s % 4 === 2) t += S.swing * len;                    // the off-beat eighths a little late
+      if (hit(D.kick, s)) kick(t, out, v.kick);
+      if (hit(D.snare, s)) snare(t, out, v.snare);
+      if (hit(D.clap, s)) clap(t, out, v.clap);
+      if (hit(D.rim, s)) rim(t, out, v.rim);
+      if (hit(D.hat, s)) hat(t, out, v.hat);
+      if (hit(D.ohat, s)) ohat(t, out, v.ohat);
+      if (hit(D.shaker, s)) shaker(t, out, v.shaker);
+      if (D.crash && s === 0 && bar === 0) crash(t, out, v.crash);
+      if (D.fill && bar === n - 1 && loops % 2 === 1 && s >= 12) snare(t, out, 0.5 + (s - 12) * 0.15);   // a fill every other time round
+      if (S.bass) S.bass.pat.forEach(function (p) { if (p[0] === s) bassNote(S.bass, ch.root * p[1], t, p[2] * len, out); });
+      if (S.pad && s === 0) ch.pad.forEach(function (f) { pad(f, t, len * 16, S.pad.vol, out, S.pad.wave, S.pad.cut); });
+      if (S.keys && S.keys.at.indexOf(s) >= 0) ch.pad.forEach(function (f, i) {
+        tone('sine', f, 0, t + i * 0.014, 1.3, S.keys.vol, out); tone('triangle', f * 2, 0, t + i * 0.014, 0.35, S.keys.vol * 0.3, out);
+      });
+      if (S.stab && S.stab.at.indexOf(s) >= 0) ch.pad.forEach(function (f) { tone('sawtooth', f * (S.stab.oct || 1), 0, t, len * (S.stab.len || 1.2), S.stab.vol, out, ['lowpass', 3600, 700]); });
+      if (S.arp && s % S.arp.every === 0 && loops >= (S.arp.from || 0)) {
+        var a = ch.arp, k = (s / S.arp.every) % a.length;
+        tone(S.arp.wave || 'triangle', a[k] * (S.arp.oct || 1), 0, t, len * (S.arp.len || 1.4), S.arp.vol, out, ['lowpass', S.arp.cut || 3000]).connect(echo);
+      }
+      if (S.lead && loops >= (S.lead.from || 0)) {
+        S.lead.tunes[loops % S.lead.tunes.length][bar].forEach(function (x) { if (x[0] === s) leadNote(S.lead, x[1], t, x[2] * len, out); });
+      }
     }
 
-    // fight: Am - F - C - G, four bars of sixteen steps
+    // The fight's loop, as before: Am - F - C - G.
     var F_ROOT = [110, 87.31, 130.81, 98];
     var F_ARP = [[440, 523.25, 659.25, 880], [349.23, 440, 523.25, 698.46], [523.25, 659.25, 783.99, 1046.5], [392, 493.88, 587.33, 783.99]];
     var F_BASS = { 0: 1, 3: 1, 6: 2, 8: 1, 10: 1, 11: 2, 14: 1 };       // 1 = the root, 2 = an octave up
     var F_ORDER = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 1, 2];
-    function fightStep(step, t, loops, len) {
+    function fightStep(step, t, loops, len, out) {
       var bar = step >> 4, s = step & 15;
-      if (s % 4 === 0) tone('sine', 150, 45, t, 0.28, 0.9, musicBus);                                   // kick
+      if (s % 4 === 0) tone('sine', 150, 45, t, 0.28, 0.9, out);                                        // kick
       if (s === 4 || s === 12 || (bar === 3 && loops % 2 === 1 && s >= 13)) {                              // snare, and a fill every other time round
-        hiss(t, 0.14, 0.42, musicBus, 'highpass', 1500); tone('triangle', 210, 160, t, 0.08, 0.22, musicBus);
+        hiss(t, 0.14, 0.42, out, 'highpass', 1500); tone('triangle', 210, 160, t, 0.08, 0.22, out);
       }
-      if (s % 2 === 0) hiss(t, 0.03, 0.08, musicBus, 'highpass', 7500);                                    // closed hat
-      else if (s === 7 || s === 15) hiss(t, 0.11, 0.1, musicBus, 'highpass', 7000);                         // open hat
-      if (F_BASS[s]) tone('sawtooth', F_ROOT[bar] * F_BASS[s], 0, t, len * 1.6, 0.3, musicBus, ['lowpass', 900, 260]);
-      if (loops > 0 && (loops % 2 === 0 || s % 2 === 0)) tone('square', F_ARP[bar][F_ORDER[s]], 0, t, len * 0.9, 0.05, musicBus, ['lowpass', 3200]).connect(echo);
+      if (s % 2 === 0) hiss(t, 0.03, 0.08, out, 'highpass', 7500);                                         // closed hat
+      else if (s === 7 || s === 15) hiss(t, 0.11, 0.1, out, 'highpass', 7000);                              // open hat
+      if (F_BASS[s]) tone('sawtooth', F_ROOT[bar] * F_BASS[s], 0, t, len * 1.6, 0.3, out, ['lowpass', 900, 260]);
+      if (loops > 0 && (loops % 2 === 0 || s % 2 === 0)) tone('square', F_ARP[bar][F_ORDER[s]], 0, t, len * 0.9, 0.05, out, ['lowpass', 3200]).connect(echo);
     }
 
-    // wrap: C - G - Am - F
-    var W_ROOT = [130.81, 98, 110, 87.31];
-    var W_PAD = [[261.63, 329.63, 392], [246.94, 293.66, 392], [261.63, 329.63, 440], [261.63, 349.23, 440]];
-    var W_ARP = [[523.25, 659.25, 783.99, 1046.5], [493.88, 587.33, 783.99, 987.77], [523.25, 659.25, 880, 1046.5], [523.25, 698.46, 880, 1046.5]];
-    var W_BASS = { 0: 1, 3: 1, 6: 2, 8: 1, 10: 1.5, 12: 2, 14: 1.5 };   // 1.5 = the fifth
-    var W_TUNE = [                                                      // [step, note] for each bar
-      [[0, 783.99], [3, 659.25], [4, 783.99], [6, 1046.5], [10, 987.77], [12, 880], [14, 783.99]],
-      [[0, 783.99], [6, 587.33], [8, 783.99], [10, 987.77], [12, 1174.66]],
-      [[0, 1046.5], [4, 987.77], [6, 880], [8, 659.25], [12, 880], [14, 1046.5]],
-      [[0, 880], [4, 783.99], [6, 698.46], [8, 659.25], [10, 587.33], [12, 523.25]]
-    ];
-    var W_ANSWER = [
-      [[0, 1318.51], [4, 1174.66], [6, 1046.5], [8, 783.99]],
-      [[0, 987.77], [4, 1174.66], [8, 987.77], [12, 783.99]],
-      [[0, 1046.5], [2, 1318.51], [6, 1046.5], [8, 880], [12, 659.25]],
-      [[0, 698.46], [2, 880], [4, 1046.5], [8, 880], [12, 783.99]]
-    ];
-    function wrapStep(step, t, loops, len) {
-      var bar = step >> 4, s = step & 15;
-      if (s === 0 || s === 8 || (s === 11 && bar % 2 === 1)) tone('sine', 125, 42, t, 0.24, 0.6, musicBus);        // soft kick
-      if (s === 4 || s === 12) clap(t);
-      if (loops > 0) hiss(t, 0.035, s % 2 ? 0.05 : 0.022, musicBus, 'highpass', 6500);                              // shaker
-      if (W_BASS[s]) {
-        tone('triangle', W_ROOT[bar] * W_BASS[s], 0, t, len * 1.7, 0.36, musicBus);
-        tone('square', W_ROOT[bar] * W_BASS[s], 0, t, len * 1.2, 0.025, musicBus, ['lowpass', 700]);
-      }
-      if (s === 0) W_PAD[bar].forEach(function (f) { pad(f, t, len * 16, 0.028); });
-      if (loops > 0 && s % 2 === 0) tone('triangle', W_ARP[bar][(s >> 1) % 4], 0, t, len * 1.4, 0.065, musicBus, ['lowpass', 3000]).connect(echo);
-      if (loops > 1) (loops % 2 ? W_ANSWER : W_TUNE)[bar].forEach(function (n) { if (n[0] === s) bell(n[1], t); });
-    }
-
-    // level: how loud; soft: how loud behind something else (the result of a fight, a paused card)
+    // level: how loud; soft: how loud behind something else (a fight's result, a paused card, the summary)
     var SONGS = {
       fight: { bpm: 150, steps: 64, play: fightStep, level: 0.34, soft: 0.2, tone: 16000, softTone: 1200 },
-      wrap: { bpm: 112, steps: 64, play: wrapStep, level: 0.24, soft: 0.12, tone: 9000, softTone: 1000 }
+      // the opening: C - G - Am - F, bright and bouncy, a bell tune from the second time round
+      intro: song({ bpm: 112, level: 0.24, soft: 0.12, tone: 9000, softTone: 1000,
+        chords: [['C3', ['C4', 'E4', 'G4'], ['C5', 'E5', 'G5', 'C6']], ['G2', ['B3', 'D4', 'G4'], ['B4', 'D5', 'G5', 'B5']],
+          ['A2', ['C4', 'E4', 'A4'], ['C5', 'E5', 'A5', 'C6']], ['F2', ['C4', 'F4', 'A4'], ['C5', 'F5', 'A5', 'C6']]],
+        drums: { kick: 'x.......x..x....', clap: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', shaker: '.x.x.x.x.x.x.x.x', v: { kick: 0.67, hat: 0.02, shaker: 0.045 } },
+        bass: { wave: 'tri', vol: 0.36, pat: [[0, 1, 1.7], [3, 1, 1.7], [6, 2, 1.7], [8, 1, 1.7], [10, 1.5, 1.7], [12, 2, 1.7], [14, 1.5, 1.7]] },
+        pad: { vol: 0.028 },
+        arp: { every: 2, vol: 0.06 },
+        lead: { wave: 'bell', from: 1, tunes: [
+          [[[0, 'G5', 3], [3, 'E5', 1], [4, 'G5'], [6, 'C6', 4], [10, 'B5'], [12, 'A5'], [14, 'G5']], [[0, 'G5', 6], [6, 'D5'], [8, 'G5'], [10, 'B5'], [12, 'D6', 4]],
+            [[0, 'C6', 4], [4, 'B5'], [6, 'A5'], [8, 'E5', 4], [12, 'A5'], [14, 'C6']], [[0, 'A5', 4], [4, 'G5'], [6, 'F5'], [8, 'E5'], [10, 'D5'], [12, 'C5', 4]]],
+          [[[0, 'E6', 4], [4, 'D6'], [6, 'C6'], [8, 'G5', 8]], [[0, 'B5', 4], [4, 'D6', 4], [8, 'B5', 4], [12, 'G5', 4]],
+            [[0, 'C6'], [2, 'E6', 4], [6, 'C6'], [8, 'A5', 4], [12, 'E5', 4]], [[0, 'F5'], [2, 'A5'], [4, 'C6', 4], [8, 'A5', 4], [12, 'G5', 4]]]] } }),
+      // the numbers: Fmaj7 - Em7 - Dm7 - Cmaj7, laid back and swung, soft keys and a plucked tune
+      groove: song({ bpm: 92, swing: 0.3, level: 0.27, soft: 0.13, tone: 6500, softTone: 900,
+        chords: [['F2', ['F3', 'A3', 'C4', 'E4']], ['E2', ['E3', 'G3', 'B3', 'D4']], ['D2', ['D3', 'F3', 'A3', 'C4']], ['C2', ['C3', 'E3', 'G3', 'B3']]],
+        drums: { kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', ohat: '..............x.', v: { snare: 0.5, hat: 0.045, ohat: 0.05, kick: 0.85 } },
+        bass: { wave: 'tri', vol: 0.34, pat: [[0, 2, 5], [7, 2, 2], [10, 2, 3], [14, 3, 2]] },
+        keys: { at: [0, 10], vol: 0.045 },
+        lead: { wave: 'pluck', vol: 0.07, tunes: [
+          [[[2, 'A4'], [4, 'C5'], [7, 'E5', 3], [10, 'C5'], [12, 'A4', 4]], [[2, 'G4'], [4, 'B4'], [7, 'D5', 3], [10, 'B4', 4]],
+            [[2, 'F4'], [4, 'A4'], [7, 'C5', 3], [10, 'A4'], [12, 'F4', 4]], [[2, 'E4'], [4, 'G4'], [7, 'B4', 3], [10, 'G4'], [14, 'E4']]],
+          [[[0, 'E5', 3], [3, 'C5', 3], [6, 'A4'], [8, 'G4', 4], [12, 'A4', 4]], [[0, 'D5', 3], [3, 'B4', 3], [6, 'G4'], [8, 'E4', 8]],
+            [[0, 'C5', 3], [3, 'A4', 3], [6, 'F4'], [8, 'E4', 4], [12, 'D4', 4]], [[0, 'E4', 4], [4, 'G4', 4], [8, 'C5', 4], [12, 'B4', 4]]]] } }),
+      // a win: D - A - Bm - G, four on the floor, pumping bass, off-beat stabs, a big saw lead
+      win: song({ bpm: 128, level: 0.25, soft: 0.13, tone: 14000, softTone: 1100,
+        chords: [['D2', ['D4', 'F#4', 'A4']], ['A2', ['C#4', 'E4', 'A4']], ['B2', ['B3', 'D4', 'F#4']], ['G2', ['B3', 'D4', 'G4']]],
+        drums: { kick: 'x...x...x...x...', clap: '....x.......x...', ohat: '..x...x...x...x.', hat: 'x.x.x.x.x.x.x.x.', crash: true, fill: true, v: { ohat: 0.08, hat: 0.04 } },
+        bass: { wave: 'saw', vol: 0.22, cut: 1100, pat: [[0, 1, 1.6], [2, 2, 1.6], [4, 1, 1.6], [6, 2, 1.6], [8, 1, 1.6], [10, 2, 1.6], [12, 1, 1.6], [14, 2, 1.6]] },
+        stab: { at: [2, 6, 10, 14], vol: 0.028, len: 1.2 },
+        lead: { wave: 'saw', vol: 0.04, cut: 4200, tunes: [
+          [[[0, 'F#5', 4], [4, 'A5'], [6, 'F#5'], [8, 'E5', 4], [12, 'D5', 4]], [[0, 'E5', 4], [4, 'C#5'], [6, 'E5'], [8, 'A5', 6], [14, 'E5']],
+            [[0, 'F#5', 4], [4, 'D5'], [6, 'F#5'], [8, 'B5', 6], [14, 'A5']], [[0, 'G5', 4], [4, 'F#5'], [6, 'E5'], [8, 'D5', 4], [12, 'E5', 4]]],
+          [[[0, 'A5'], [2, 'A5'], [4, 'F#5', 4], [8, 'D6', 8]], [[0, 'C#6', 4], [4, 'A5', 4], [8, 'E5', 8]],
+            [[0, 'D6'], [2, 'C#6'], [4, 'B5', 4], [8, 'F#5', 8]], [[0, 'G5', 4], [4, 'B5', 4], [8, 'A5', 4], [12, 'F#5', 4]]]] } }),
+      // a loss: Dm - Bb - Gm - A, slow, half-time drums, a deep bass and a sad bell
+      dark: song({ bpm: 84, level: 0.27, soft: 0.14, tone: 5500, softTone: 800,
+        chords: [['D2', ['D3', 'F3', 'A3'], ['D4', 'F4', 'A4', 'F4']], ['Bb1', ['D3', 'F3', 'Bb3'], ['D4', 'F4', 'Bb4', 'F4']],
+          ['G1', ['D3', 'G3', 'Bb3'], ['D4', 'G4', 'Bb4', 'G4']], ['A1', ['C#3', 'E3', 'A3'], ['C#4', 'E4', 'A4', 'E4']]],
+        drums: { kick: 'x.........x.....', snare: '........x.......', hat: '..x...x...x...x.', rim: '..............x.', v: { snare: 0.7, hat: 0.035, rim: 0.03 } },
+        bass: { wave: 'sub', vol: 0.5, pat: [[0, 2, 8], [10, 2, 6]] },
+        pad: { vol: 0.02, wave: 'sawtooth', cut: 850 },
+        arp: { every: 4, vol: 0.045, len: 3, from: 1 },
+        lead: { wave: 'bell', tunes: [
+          [[[0, 'A4', 4], [4, 'F4'], [6, 'E4'], [8, 'D4', 8]], [[0, 'F4', 4], [4, 'D4', 4], [8, 'Bb3', 4], [12, 'C4', 4]],
+            [[0, 'D4', 4], [4, 'Bb3'], [6, 'A3'], [8, 'G3', 8]], [[0, 'C#4', 4], [4, 'E4', 4], [8, 'A4', 4], [12, 'E4', 4]]],
+          [[[0, 'D5', 4], [4, 'C5'], [6, 'A4'], [8, 'F4', 8]], [[0, 'Bb4', 4], [4, 'A4', 4], [8, 'F4', 4], [12, 'D4', 4]],
+            [[0, 'G4', 4], [4, 'Bb4', 4], [8, 'D5', 4], [12, 'C5', 4]], [[0, 'A4', 6], [6, 'G4'], [8, 'E4', 4], [12, 'C#4', 4]]]] } }),
+      // what got away: Em - C - Am - B, a ticking pulse and a running arpeggio
+      tense: song({ bpm: 120, level: 0.27, soft: 0.13, tone: 9000, softTone: 900,
+        chords: [['E2', [], ['E4', 'G4', 'B4', 'E5']], ['C2', [], ['E4', 'G4', 'C5', 'E5']], ['A1', [], ['E4', 'A4', 'C5', 'E5']], ['B1', [], ['D#4', 'F#4', 'B4', 'D#5']]],
+        drums: { kick: 'x.......x.......', snare: '............x...', hat: 'xxxxxxxxxxxxxxxx', fill: true, v: { snare: 0.8, hat: 0.03 } },
+        bass: { wave: 'pulse', vol: 0.11, cut: 700, pat: [[0, 2, 1.5], [2, 2, 1.5], [4, 2, 1.5], [6, 4, 1.5], [8, 2, 1.5], [10, 2, 1.5], [12, 2, 1.5], [14, 4, 1.5]] },
+        arp: { every: 1, wave: 'square', vol: 0.028, len: 0.9, cut: 2200 },
+        lead: { wave: 'square', vol: 0.03, cut: 2600, from: 1, tunes: [
+          [[[0, 'B4', 8], [8, 'G4', 8]], [[0, 'G4', 8], [8, 'E4', 8]], [[0, 'A4', 8], [8, 'C5', 8]], [[0, 'D#5', 8], [8, 'F#5', 8]]],
+          [[[0, 'E5', 8], [8, 'D5', 8]], [[0, 'C5', 8], [8, 'G4', 8]], [[0, 'A4', 4], [4, 'C5', 4], [8, 'E5', 8]], [[0, 'F#5', 8], [8, 'D#5', 8]]]] } }),
+      // the end: G - D - Em - C, big drums, chords, an anthem on top
+      finale: song({ bpm: 120, level: 0.26, soft: 0.14, tone: 15000, softTone: 1100,
+        chords: [['G2', ['G3', 'B3', 'D4'], ['G4', 'B4', 'D5', 'G5']], ['D2', ['F#3', 'A3', 'D4'], ['F#4', 'A4', 'D5', 'F#5']],
+          ['E2', ['G3', 'B3', 'E4'], ['G4', 'B4', 'E5', 'G5']], ['C2', ['G3', 'C4', 'E4'], ['G4', 'C5', 'E5', 'G5']]],
+        drums: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', ohat: '..............x.', crash: true, fill: true, v: { hat: 0.055 } },
+        bass: { wave: 'saw', vol: 0.2, cut: 1200, pat: [[0, 2, 1.8], [2, 2, 1.8], [4, 2, 1.8], [6, 2, 1.8], [8, 2, 1.8], [10, 2, 1.8], [12, 2, 1.8], [14, 3, 1.8]] },
+        pad: { vol: 0.016, wave: 'sawtooth', cut: 2400 },
+        arp: { every: 2, vol: 0.04, from: 1 },
+        lead: { wave: 'square', vol: 0.045, cut: 3800, tunes: [
+          [[[0, 'D5', 4], [4, 'G5', 4], [8, 'B5', 6], [14, 'A5']], [[0, 'A5', 4], [4, 'F#5', 4], [8, 'D5', 8]],
+            [[0, 'E5', 4], [4, 'G5', 4], [8, 'B5', 4], [12, 'D6', 4]], [[0, 'C6', 6], [6, 'B5'], [8, 'A5', 4], [12, 'G5', 4]]],
+          [[[0, 'B5', 4], [4, 'A5'], [6, 'G5'], [8, 'D5', 8]], [[0, 'F#5', 4], [4, 'A5', 4], [8, 'D6', 8]],
+            [[0, 'G5', 4], [4, 'E5'], [6, 'G5'], [8, 'B5', 8]], [[0, 'C6', 4], [4, 'E6', 4], [8, 'D6', 8]]]] } })
     };
-    function pump() {
-      if (!seq || !running()) return;
-      var len = 60 / seq.song.bpm / 4;
-      while (seq.next < ctx.currentTime + 0.12) {
-        seq.song.play(seq.step, seq.next, seq.loops, len);
-        seq.next += len; seq.step = (seq.step + 1) % seq.song.steps; if (!seq.step) seq.loops++;
-      }
+    SONGS.wrap = SONGS.intro;
+
+    // Several songs can be playing while one fades into the next; each has its own volume.
+    function current() { for (var i = seqs.length - 1; i >= 0; i--) if (!seqs[i].dying) return seqs[i]; return null; }
+    function pumpAll() {
+      if (!running()) return;
+      seqs.forEach(function (q) {
+        var len = 60 / q.song.bpm / 4;
+        while (q.next < ctx.currentTime + 0.12) {
+          if (q.song.play) q.song.play(q.step, q.next, q.loops, len, q.out); else songStep(q.song, q.step, q.next, q.loops, len, q.out);
+          q.next += len; q.step = (q.step + 1) % q.song.steps; if (!q.step) q.loops++;
+        }
+      });
     }
     function ramp(param, to, secs) {
       var now = ctx.currentTime;
@@ -936,30 +1105,40 @@
     }
     // The music's loudness and brightness for the song and the mode.
     function level(secs) {
-      var song = SONGS[want] || SONGS.fight, now = ctx.currentTime, f = soft ? song.softTone : song.tone;
-      ramp(musicBus.gain, soft ? song.soft : song.level, secs);
+      var q = current(); if (!q) return;
+      var S = q.song, now = ctx.currentTime, f = soft ? S.softTone : S.tone;
+      ramp(musicBus.gain, soft ? S.soft : S.level, secs);
       musicTone.frequency.cancelScheduledValues(now); musicTone.frequency.setValueAtTime(musicTone.frequency.value, now);
-      musicTone.frequency.exponentialRampToValueAtTime(f, now + (soft ? 1.2 : Math.max(0.05, Math.min(secs, 0.3))));
+      musicTone.frequency.exponentialRampToValueAtTime(f, now + (soft ? 1.2 : Math.max(0.05, Math.min(secs, 0.6))));
     }
+    function fade(q, secs) {
+      if (q.dying) return;
+      q.dying = true; ramp(q.out.gain, 0.0001, secs);
+      q.kill = setTimeout(function () { drop(q); }, secs * 1000 + 150);
+    }
+    function drop(q) {
+      clearTimeout(q.kill);
+      var i = seqs.indexOf(q); if (i >= 0) seqs.splice(i, 1);
+      setTimeout(function () { try { q.out.disconnect(); } catch (_) {} }, 400);
+      if (!seqs.length && timer) { clearInterval(timer); timer = 0; }
+    }
+    // Make the wanted song the one playing: the same one carries on; another one fades in over it.
     function startLoop() {
-      if (!live() || !want) return;
-      var song = SONGS[want];
-      if (stopping) { clearTimeout(stopping); stopping = null; }
-      if (seq && seq.song !== song) { clearInterval(seq.timer); seq = null; }    // a different song: switch straight over
-      level(0.05);
-      if (seq) return;
-      echo.delayTime.setValueAtTime(60 / song.bpm * 0.75, ctx.currentTime);
-      seq = { song: song, step: 0, loops: 0, next: ctx.currentTime + 0.06, timer: setInterval(pump, 25) };
-      pump();
+      if (!ctx || !want) return;
+      var cur = current();
+      if (cur && cur.name === want) { level(0.3); return; }
+      var S = SONGS[want], g = ctx.createGain();
+      g.gain.value = 0.0001; g.connect(musicBus);
+      var q = { name: want, song: S, out: g, step: 0, loops: 0, next: ctx.currentTime + 0.05 };
+      if (cur) fade(cur, XF);
+      ramp(g.gain, 1, cur ? XF * 0.6 : 0.05);
+      seqs.push(q);
+      echo.delayTime.setValueAtTime(60 / S.bpm * 0.75, ctx.currentTime);
+      level(cur ? XF : 0.05);
+      if (!timer) timer = setInterval(pumpAll, 25);
+      pumpAll();
     }
-    function stopLoop(fade) {
-      if (!seq) return;
-      if (stopping) clearTimeout(stopping);
-      var mine = seq;
-      var done = function () { stopping = null; if (seq === mine) { clearInterval(mine.timer); seq = null; } };
-      if (fade && running()) { ramp(musicBus.gain, 0.0001, fade); stopping = setTimeout(done, fade * 1000 + 60); }
-      else done();
-    }
+    function stopAll(secs) { seqs.slice().forEach(function (q) { if (secs && running()) fade(q, secs); else drop(q); }); }
 
     // one-off sounds for the fight
     var sfx = {
@@ -1028,60 +1207,70 @@
       isOn: function () { return on; },
       running: running,
       onChange: function (fn) { listeners.push(fn); },
+      // Off pauses everything where it is (the audio clock stops); on carries on from there.
       setOn: function (v) {
         on = !!v;
         try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (_) {}
-        if (on) unlock();
-        if (ctx) ramp(master.gain, on ? 0.85 : 0, 0.08);
-        if (on && want) startLoop();
-        if (!on) stopLoop(0);
+        clearTimeout(sleeping);
+        if (on) { unlock(); if (ctx) ramp(master.gain, 0.85, 0.08); if (want) startLoop(); }
+        else if (ctx) { ramp(master.gain, 0, 0.06); sleeping = setTimeout(function () { if (!on && ctx) ctx.suspend().catch(function () {}); }, 90); }
         changed();
       },
-      // Which loop plays: 'fight' on the battle page, 'wrap' under the cards, false for none.
+      // Which song: 'fight', 'intro', 'groove', 'win', 'dark', 'tense', 'finale' (true = 'fight'), or false for none.
       music: function (name) {
-        want = name === true ? 'fight' : SONGS[name] ? name : null;
-        if (want) { unlock(); startLoop(); } else stopLoop(0.6);
+        want = name === true ? 'fight' : SONGS[name] ? (SONGS[name] === SONGS.intro ? 'intro' : name) : null;
+        if (want) { unlock(); startLoop(); } else if (ctx) stopAll(0.6);
       },
       // 'full', or 'soft' (quieter and muffled, behind something else). 'fight' and 'after' still work.
       mode: function (m) {
         soft = m === 'soft' || m === 'after';
-        if (ctx && seq && !stopping) level(0.8);
+        if (ctx && current()) level(0.8);
       },
+      songs: function () { return Object.keys(SONGS).filter(function (k) { return k !== 'wrap'; }); },
       sfx: sfx,
-      state: function () { return { on: on, want: want, song: seq ? (seq.song === SONGS.wrap ? 'wrap' : 'fight') : null, soft: soft, playing: !!seq, stopping: !!stopping, ctx: ctx ? ctx.state : null, music: musicBus ? +musicBus.gain.value.toFixed(3) : null }; }
+      state: function () { var q = current(); return { on: on, want: want, song: q ? q.name : null, playing: seqs.length, soft: soft, ctx: ctx ? ctx.state : null, music: musicBus ? +musicBus.gain.value.toFixed(3) : null, at: q ? q.loops * q.song.steps + q.step : null }; }
     };
   })();
 
   /* ---------- battle ---------- */
+  // A side is one player's wrap, or a team made by teamOf: the same shape, with .team = the players.
   var playerId = function (W) { return W.profile.username || W.wallet; };   // what to type to get this player again
+  var players = function (S) { return S.team || [S]; };
   function avatarHtml(W, cls) {
+    if (W.team) return '<span class="avas">' + W.team.map(function (P) { return avatarHtml(P, cls); }).join('') + '</span>';
     var letter = esc((W.profile.username || W.wallet || '?').slice(0, 1).toUpperCase());
     var img = W.profile.avatar ? '<img src="' + esc(W.profile.avatar) + '" alt="" referrerpolicy="no-referrer">' : '';
     return '<span class="ava ' + cls + '"><span>' + letter + '</span>' + img + '</span>';
   }
   var pct = function (v) { return Math.round(v * 100) + '%'; };
-  // Score two years stat by stat. dir: 1 = higher wins, -1 = lower wins, 0 = shown but not scored.
+  // A team as one fighter: its players' numbers added up the way fight.js adds them, plus the best
+  // and worst trade and the biggest fumble of anyone on it, for the commentary.
+  function teamOf(list) {
+    if (list.length === 1) return list[0];
+    var s = window.PWFight.side(list.map(window.PWFight.fromWrap));
+    var pick = function (get, better) { var b = null; list.forEach(function (W) { var c = get(W); if (c && (!b || better(c, b))) b = c; }); return b; };
+    var fum = pick(function (W) { return W.fumble; }, function (c, b) { return c.total > b.total; });
+    return {
+      team: list, year: list[0].year, wallet: list[0].wallet, teamName: 'Team ' + handle(list[0]),
+      profile: { username: null, avatar: null }, persona: { name: list.length + ' players' },
+      pnl: { sol: s.pnl }, win: { rate: s.win, wins: s.wins, closed: s.closed },
+      best: pick(function (W) { return W.best; }, function (c, b) { return c.pnl > b.pnl; }),
+      worst: pick(function (W) { return W.worst; }, function (c, b) { return c.pnl < b.pnl; }),
+      rugs: { count: s.rugs }, fumble: s.fumble ? { total: s.fumble, coin: fum && fum.coin } : null,
+      totals: { fees: s.fees, trades: s.trades }
+    };
+  }
+  // Score two sides stat by stat, with the rules the fight leaderboard uses (fight.js).
+  var FMT = { money: function (v) { return sol(v, true); }, win: pct, best: function (v) { return sol(v, true); }, worst: function (v) { return sol(v); },
+    rugs: int, fumble: function (v) { return v ? usd(v) : 'none'; }, fees: function (v) { return sol(v); }, trades: int };
   function scoreFight(A, B) {
-    var rows = [
-      ['money', 'Made more money', A.pnl.sol, B.pnl.sol, 1, function (v) { return sol(v, true); }],
-      ['win', 'Better win rate', A.win.rate, B.win.rate, 1, pct],
-      ['best', 'Bigger best trade', A.best ? A.best.pnl : 0, B.best ? B.best.pnl : 0, 1, function (v) { return sol(v, true); }],
-      ['worst', 'Smaller worst trade', A.worst ? A.worst.pnl : 0, B.worst ? B.worst.pnl : 0, 1, function (v) { return sol(v); }],
-      ['rugs', 'Ate fewer rugs', A.rugs.count, B.rugs.count, -1, int],
-      ['fumble', 'Left less on the table', A.fumble ? A.fumble.total : 0, B.fumble ? B.fumble.total : 0, -1, function (v) { return v ? usd(v) : 'none'; }],
-      ['fees', 'Paid less in fees', A.totals.fees, B.totals.fees, -1, function (v) { return sol(v); }],
-      ['trades', 'Trades', A.totals.trades, B.totals.trades, 0, int]
-    ];
-    var score = [0, 0];
-    var out = rows.map(function (r) {
-      var win = r[4] === 0 || r[2] === r[3] ? -1 : ((r[2] > r[3]) === (r[4] > 0) ? 0 : 1);
-      if (win >= 0) score[win]++;
-      return { key: r[0], label: r[1], a: r[5](r[2]), b: r[5](r[3]), va: r[2], vb: r[3], scored: r[4] !== 0, win: win };
-    });
-    var winner = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1, names = [handle(A), handle(B)];
-    return { A: A, B: B, names: names, rows: out, score: score, winner: winner,
-      verdict: winner < 0 ? 'A draw. Nobody is proud.' : names[winner] + ' wins ' + Math.max(score[0], score[1]) + '–' + Math.min(score[0], score[1]) + (plan({ rows: out, score: score, winner: winner }).ko ? ' by K.O.' : '.'),
-      query: '?a=' + encodeURIComponent(playerId(A)) + '&b=' + encodeURIComponent(playerId(B)) };
+    var stat = function (S) { return window.PWFight.side(players(S).map(window.PWFight.fromWrap)); };
+    var r = window.PWFight.score(stat(A), stat(B)), w = r.winner, names = [handle(A), handle(B)];
+    var rows = r.rows.map(function (x) { return Object.assign({}, x, { a: FMT[x.key](x.va), b: FMT[x.key](x.vb) }); });
+    var ids = function (S) { return players(S).map(function (P) { return encodeURIComponent(playerId(P)); }).join(','); };
+    return { A: A, B: B, names: names, rows: rows, score: r.score, winner: w, ko: r.ko,
+      verdict: w < 0 ? 'A draw. Nobody is proud.' : names[w] + ' wins ' + Math.max(r.score[0], r.score[1]) + '–' + Math.min(r.score[0], r.score[1]) + (r.ko ? ' by K.O.' : '.'),
+      query: '?a=' + ids(A) + '&b=' + ids(B) };
   }
   function fightText(F) {
     return F.names[0] + ' vs ' + F.names[1] + ', ' + F.A.year + ' on pump.fun.\n' + F.verdict + '\n\nFight a friend: ' + SITE + '/' + F.query + '#battle';
@@ -1184,11 +1373,11 @@
     paintSound();
   });
   function fighterHtml(W, side) {
-    return '<div class="ftr ' + side + '">' +
+    return '<div class="ftr ' + side + (W.team ? ' team' : '') + '">' +
       '<span class="crown">' + CROWN + '</span><span class="combo" aria-hidden="true"></span>' +
       avatarHtml(W, side) +
       '<b class="nm">' + esc(handle(W)) + '</b>' +
-      '<span class="cls">' + esc(W.persona ? W.persona.name : '') + '</span>' +
+      '<span class="cls">' + esc(W.team ? W.team.map(handle).join(', ') : W.persona ? W.persona.name : '') + '</span>' +
       '<span class="val" data-val></span>' +
       '<span class="stamp" aria-hidden="true">REKT</span>' +
     '</div>';
@@ -1210,8 +1399,8 @@
   }
 
   function showVersus(A, B) {
-    var F = scoreFight(A, B), a = F.names[0], b = F.names[1], P = plan(F);
-    stopFx();
+    var F = scoreFight(A, B), a = F.names[0], b = F.names[1], P = plan(F), team = !!(A.team || B.team), everyone = players(A).concat(players(B));
+    stopFx(); lastFight = F;
     // the scorecard, under the stage once the fight is over
     var list = F.rows.map(function (r, i) {
       return '<li style="--i:' + i + '"><span class="v l' + (r.win === 0 ? ' win' : '') + '">' + r.a + '</span>' +
@@ -1226,12 +1415,15 @@
       '</div>' +
       '<ul class="rows">' + list + '</ul>' +
       '<p class="verdict">' + esc(F.verdict) + '</p>' +
+      '<p class="fnote" data-fnote hidden></p>' +
       '<div class="row"><button class="btn" type="button" data-fight-share>Share this fight</button>' +
       '<button class="btn ghost" type="button" data-rematch>Watch again</button>' +
-      '<button class="btn ghost" type="button" data-open="0">Open ' + esc(a) + '’s year</button>' +
-      '<button class="btn ghost" type="button" data-open="1">Open ' + esc(b) + '’s year</button>' +
-      '<button class="btn ghost" type="button" data-again>New fight</button></div>';
-    $$('[data-open]', board).forEach(function (btn) { btn.addEventListener('click', function () { openStory(btn.dataset.open === '0' ? A : B); }); });
+      (team ? '' : '<button class="btn ghost" type="button" data-open="0">Open ' + esc(a) + '’s year</button>' +
+        '<button class="btn ghost" type="button" data-open="1">Open ' + esc(b) + '’s year</button>') +
+      '<button class="btn ghost" type="button" data-again>New fight</button></div>' +
+      (team ? '<div class="opens"><span>Open a year:</span>' + everyone.map(function (P, i) {
+        return '<button class="chip ' + (i < players(A).length ? 'a' : 'b') + '" type="button" data-open="' + i + '">' + esc(handle(P)) + '</button>'; }).join('') + '</div>' : '');
+    $$('[data-open]', board).forEach(function (btn) { btn.addEventListener('click', function () { openStory(everyone[Number(btn.dataset.open)]); }); });
     $('[data-fight-share]', board).addEventListener('click', function () { openFightShare(F); });
     $('[data-rematch]', board).addEventListener('click', function () { showVersus(A, B); });
     $('[data-again]', board).addEventListener('click', function () { resetArena(); setUrl(''); $('#b1').focus(); });
@@ -1267,6 +1459,7 @@
       fxl.appendChild(el); setTimeout(function () { el.remove(); }, life);
     };
     var live = [0, 0], ended = false;
+    // Each round takes its time: the stat comes up, then both numbers, then the hit, then a line about it.
     var round = function (x, i, t0) {
       var r = x.row, w = r.win, l = 1 - w;
       at(t0, function () {
@@ -1274,21 +1467,22 @@
         rnd.textContent = 'Round ' + (i + 1) + ' of ' + P.rounds.length;
         lbl.textContent = r.label;
         move.textContent = w < 0 ? 'Clash!' : MOVES[r.key] + '!'; move.className = 'move' + (w < 0 ? ' tie' : ''); restart(move, 'go');
-        vals[0].textContent = r.a; vals[1].textContent = r.b; vals[0].className = vals[1].className = 'val';
+        vals[0].textContent = ''; vals[1].textContent = ''; vals[0].className = vals[1].className = 'val';
         cards.forEach(function (c) { c.classList.remove('hurt'); });
         Sound.sfx.tick();
       });
+      at(t0 + 480, function () { vals[0].textContent = r.a; vals[1].textContent = r.b; vals.forEach(function (v) { restart(v, 'in'); }); });
       if (w < 0) {
-        at(t0 + 360, function () { cards.forEach(function (c) { c.classList.add('push'); }); Sound.sfx.whoosh(); });
-        at(t0 + 500, function () { drop('pow tie', '<span>CLASH!</span>', spot(-1), 700); Sound.sfx.clash(); });
-        at(t0 + 760, function () { cards.forEach(function (c) { c.classList.remove('push'); }); });
+        at(t0 + 1050, function () { cards.forEach(function (c) { c.classList.add('push'); }); Sound.sfx.whoosh(); });
+        at(t0 + 1200, function () { drop('pow tie', '<span>CLASH!</span>', spot(-1), 800); Sound.sfx.clash(); });
+        at(t0 + 1500, function () { cards.forEach(function (c) { c.classList.remove('push'); }); });
       } else {
-        at(t0 + 340, function () { cards[w].classList.add('atk'); Sound.sfx.whoosh(); });
-        at(t0 + 500, function () {
+        at(t0 + 1020, function () { cards[w].classList.add('atk'); Sound.sfx.whoosh(); });
+        at(t0 + 1200, function () {
           cards[w].classList.remove('atk'); restart(cards[l], 'hurt');
           vals[w].className = 'val up';
-          drop('pow' + (x.crit || x.finisher ? ' crit' : ''), '<span>' + (x.finisher ? 'K.O.!' : x.crit ? 'CRIT!' : POW[i % POW.length]) + '</span>', spot(l), 700);
-          drop('dmg', '−' + x.dmg, spot(l, true), 950);
+          drop('pow' + (x.crit || x.finisher ? ' crit' : ''), '<span>' + (x.finisher ? 'K.O.!' : x.crit ? 'CRIT!' : POW[i % POW.length]) + '</span>', spot(l), 800);
+          drop('dmg', '−' + x.dmg, spot(l, true), 1100);
           setHp(x.hp);
           live[w]++; sEls[w].textContent = live[w]; restart(sEls[w], 'bump');
           if (x.crit || x.finisher) quake();
@@ -1299,7 +1493,7 @@
           }
         });
       }
-      at(t0 + 560, function () { ticker.textContent = said(r, F); restart(ticker, 'new'); });
+      at(t0 + 1320, function () { ticker.textContent = said(r, F); restart(ticker, 'new'); });
     };
     var cheer = function () {
       if (ended) return; ended = true;
@@ -1340,25 +1534,25 @@
     fx.finish = function (quiet) { settle(!quiet, quiet); };
     // 1. the face-off
     restart(stage, 'go'); Sound.sfx.whoosh();
-    at(470, function () { quake(); Sound.sfx.hit(true); });
-    at(760, function () { stage.classList.remove('go'); say('Ready?'); Sound.sfx.bell(); });
-    at(1500, function () { say('Fight!'); Sound.sfx.stab(); });
-    // 2. the rounds
-    var START = 2150, ROUND = 1000;
+    at(520, function () { quake(); Sound.sfx.hit(true); });
+    at(1100, function () { stage.classList.remove('go'); say('Ready?'); Sound.sfx.bell(); });
+    at(2100, function () { say('Fight!'); Sound.sfx.stab(); });
+    // 2. the rounds, two seconds each
+    var START = 3000, ROUND = 2000;
     P.rounds.forEach(function (x, i) { round(x, i, START + i * ROUND); });
     var end = START + P.rounds.length * ROUND;
     // 3. the end: a K.O., or the decision
     if (P.ko) {
       var loser = 1 - F.winner;
-      at(end - 380, function () { restart(stage, 'flash'); call.classList.add('hush'); cards[loser].classList.add('down'); say('K.O.!', 'on ko hold'); Sound.sfx.ko(); });
-      at(end + 900, function () { settle(true); });
+      at(end - 300, function () { restart(stage, 'flash'); call.classList.add('hush'); cards[loser].classList.add('down'); say('K.O.!', 'on ko hold'); Sound.sfx.ko(); });
+      at(end + 1500, function () { settle(true); });
     } else {
-      at(end, function () {
+      at(end + 200, function () {
         call.classList.add('hush');
         say(F.winner < 0 ? 'Draw!' : '<small>' + esc(F.names[F.winner]) + '</small>Wins!', 'on hold');
         cheer();
       });
-      at(end + 1300, function () { settle(true); });
+      at(end + 1900, function () { settle(true); });
     }
     return F;
   }
@@ -1370,31 +1564,82 @@
     if (fx.finish && !(e.target.closest && e.target.closest('[data-snd]')) && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); Sound.unlock(); fx.finish(); }
   });
 
-  // Both years, one after the other. Errors say which player they are about.
-  async function fight(one, two) {
+  // Every year in the fight, two at a time. Errors say which player they are about.
+  var lastFight = null;
+  async function fight(sideA, sideB) {
     var err = $('#battle-err'); err.hidden = true;
+    var n = sideA.length, all = sideA.concat(sideB), field = function (i) { return battleField(i < n ? 0 : 1, i % n); };
+    var who = function (i) { return n === 1 ? (i ? 'Player two' : 'Player one') : (i < n ? 'Team one' : 'Team two') + ', player ' + (i % n + 1); };
     var norm = function (v) { return v.trim().replace(/^@+/, '').toLowerCase(); };
-    if (!one.trim() || !two.trim()) { showErr(err, 'need_two'); (one.trim() ? $('#b2') : $('#b1')).focus(); return; }
-    if (norm(one) === norm(two)) { showErr(err, 'same'); $('#b2').focus(); return; }
-    var tk = showLoader('Wrapping both years'), who = 'Player one';
-    var prog = function (p) { onProgress({ count: p.count, stage: who + ': ' + (p.stage || '') }); };
+    var gap = all.findIndex(function (v) { return !v.trim(); });
+    if (gap >= 0) { showErr(err, n === 1 ? 'need_two' : 'need_all'); field(gap).focus(); return; }
+    var twice = all.findIndex(function (v, i) { return all.slice(0, i).some(function (o) { return norm(o) === norm(v); }); });
+    if (twice >= 0) { showErr(err, 'same'); field(twice).focus(); return; }
+    var tk = showLoader(n === 1 ? 'Wrapping both years' : 'Wrapping ' + all.length + ' years'), got = new Array(all.length), counts = all.map(function () { return 0; }), failed = -1;
+    var prog = function (i) {
+      return function (p) { if (p.count != null) counts[i] = p.count; onProgress({ count: counts.reduce(function (a, b) { return a + b; }, 0), stage: who(i) + ': ' + (p.stage || '') }); };
+    };
     try {
-      var A = await getWrap(one, prog, tk);
-      who = 'Player two';
-      var B = await getWrap(two, prog, tk);
+      for (var i = 0; i < all.length; i += 2) {
+        await Promise.all(all.slice(i, i + 2).map(function (v, k) {
+          var j = i + k;
+          return getWrap(v, prog(j), tk).then(function (W) { got[j] = W; }, function (e) { if (failed < 0) failed = j; throw e; });
+        }));
+      }
       if (tk.cancelled) return;
-      if (A.wallet === B.wallet) { await hideLoader(false); showErr(err, 'same'); return; }
+      var dup = got.findIndex(function (W, i) { return got.slice(0, i).some(function (o) { return o.wallet === W.wallet; }); });
+      if (dup >= 0) { await hideLoader(false); showErr(err, 'same'); field(dup).focus(); return; }
       await hideLoader(true);
-      showVersus(A, B); ping('fight'); autoRank(A); autoRank(B);
-    } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code, who, who === 'Player one' ? one : two); }
+      var A = teamOf(got.slice(0, n)), B = teamOf(got.slice(n));
+      var F = showVersus(A, B); ping('fight'); countFight(F);
+    } catch (ex) { await hideLoader(false); if (ex.code !== 'cancelled') showErr(err, ex.code, who(Math.max(0, failed)), all[Math.max(0, failed)]); }
+  }
+  // After a fight: every player goes on the leaderboard, then the server scores the fight from
+  // those records and counts it (a line under the result says how that went).
+  function countFight(F) {
+    var pa = players(F.A), pb = players(F.B);
+    var note = function (t) { var el = $('[data-fnote]', $('#battle-result')); if (el && lastFight === F) { el.textContent = t; el.hidden = !t; } };
+    siteConfig.then(function (c) {
+      if (!c || !c.leaderboard || c.paused) return;
+      note('Putting this fight on the leaderboard…');
+      return Promise.all(pa.concat(pb).map(autoRank)).then(function (ranks) {
+        if (ranks.some(function (r) { return !r || r.state !== 'done'; })) { note('This fight couldn’t go on the leaderboard: one of the wallets couldn’t be ranked.'); return; }
+        return api('/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ a: pa.map(function (W) { return W.wallet; }), b: pb.map(function (W) { return W.wallet; }) }) }).then(function (j) {
+          note(j.counted ? 'Counted on the fight leaderboard.' : 'Already on the fight leaderboard: the same line-up counts once a day.');
+        });
+      }).catch(function (e) { note(e && e.code === 'slow_down' ? 'Not counted: too many fights from here this hour.' : ''); });
+    });
   }
   // From the last card of a year: go to the battle page with that wallet as player one.
   function challenge(W) {
-    closeStory();
+    closeStory(); closeRecap();
+    setBattleSize(1);
     $('#b1').value = playerId(W); $('#b2').value = '';
     resetArena(); setUrl(''); route();
     $('#b2').focus();
   }
+  // The battle form: 1 to 4 players a side.
+  var battleSize = 1;
+  function battleField(side, k) { return k ? $('#b' + (side + 1) + '-' + (k + 1)) : $('#b' + (side + 1)); }
+  function setBattleSize(n) {
+    battleSize = n;
+    $$('[data-size]').forEach(function (b) { b.setAttribute('aria-checked', String(Number(b.dataset.size) === n)); });
+    [0, 1].forEach(function (side) {
+      var box = $('#battle-form .fighter.p' + (side + 1)), lab = $('label', box);
+      lab.textContent = n === 1 ? (side ? 'Player two' : 'Player one') : (side ? 'Team two' : 'Team one');
+      for (var k = 0; k < 4; k++) {
+        var f = battleField(side, k);
+        if (k) f.closest('.field').hidden = k >= n;
+        f.placeholder = n === 1 ? (side ? 'them' : 'you') : k ? 'teammate ' + (k + 1) : (side ? 'their captain' : 'you');
+        f.setAttribute('aria-label', n === 1 ? lab.textContent : lab.textContent + ', player ' + (k + 1));
+      }
+    });
+  }
+  $$('[data-size]').forEach(function (b) { b.addEventListener('click', function () { setBattleSize(Number(b.dataset.size)); battleField(0, 0).focus(); }); });
+  var battleSides = function () {
+    return [0, 1].map(function (side) { var out = []; for (var k = 0; k < battleSize; k++) out.push(battleField(side, k).value); return out; });
+  };
 
   // The fight card: both names, the score, every row, the verdict.
   async function drawFight(cv, F, fmt) {
@@ -1402,7 +1647,7 @@
     cv.width = w; cv.height = h;
     var g = cv.getContext('2d');
     try { await Promise.all([document.fonts.load('80px "Bagel Fat One"'), document.fonts.load('600 30px "Gabarito"'), document.fonts.load('800 30px "Gabarito"')]); } catch (_) {}
-    g.fillStyle = INK; g.fillRect(0, 0, w, h);
+    g.fillStyle = DEEP; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(255,255,255,.07)';
     for (var yy = 12; yy < h; yy += 26) for (var xx = 12; xx < w; xx += 26) { g.beginPath(); g.arc(xx, yy, 3, 0, 6.3); g.fill(); }
     var k = X ? 1 : 1.55;
@@ -1467,13 +1712,21 @@
   // never from numbers sent by the page.
   var LB = { cat: 'pnl', seq: 0 };
   var LB_NAMES = { pnl: 'best year', rekt: 'worst year', fumble: 'biggest fumble', best: 'biggest win', coins: 'most aped', win: 'win rate', trades: 'most trades', rugs: 'most rugs' };
+  var FIGHT_CATS = { fwins: 1, frate: 1, fko: 1, fstreak: 1 };
   function lbValue(cat, v) {
-    if (cat === 'win') return Math.round(v) + '%';
-    if (cat === 'trades' || cat === 'rugs' || cat === 'coins') return int(v);
+    if (cat === 'win' || cat === 'frate') return Math.round(v) + '%';
+    if (cat === 'trades' || cat === 'rugs' || cat === 'coins' || cat === 'fwins' || cat === 'fko' || cat === 'fstreak') return int(v);
     if (cat === 'fumble') return usd(v);
     return sol(v, true);
   }
   function lbDetail(cat, e) {
+    if (FIGHT_CATS[cat]) {                                            // wins–losses(–draws)
+      var r = e.rec || {}, n = (r.w || 0) + (r.l || 0) + (r.d || 0), line = int(r.w || 0) + '–' + int(r.l || 0) + (r.d ? '–' + int(r.d) : '');
+      if (cat === 'fwins') return line + (r.ko ? ', ' + plural(r.ko, 'K.O.') : '');
+      if (cat === 'frate') return line + ' in ' + plural(n, 'fight');
+      if (cat === 'fko') return 'in ' + plural(n, 'fight') + ', ' + line;
+      return line + ' overall';
+    }
     var coin = function (c) { return c && c.s ? '$' + c.s : ''; };
     if (cat === 'fumble' && e.fum && e.fum.s && e.fum.at && e.fum.top) return 'sold $' + e.fum.s + ' at ' + usd(e.fum.at) + ', it went to ' + usd(e.fum.top);
     if (cat === 'fumble' && e.fum && e.fum.s) return 'mostly on $' + e.fum.s;
@@ -1486,14 +1739,17 @@
   }
   async function loadBoard(cat, fresh) {
     LB.cat = cat;
-    var my = ++LB.seq, list = $('#lb-list'), note = $('#lb-note');
+    var my = ++LB.seq, list = $('#lb-list'), note = $('#lb-note'), fights = !!FIGHT_CATS[cat];
     $$('.lb-cats [data-cat]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.cat === cat ? 'true' : 'false'); });
+    $$('[data-kind]').forEach(function (b) { b.setAttribute('aria-pressed', String((b.dataset.kind === 'fights') === fights)); });
+    $$('.lb-cats').forEach(function (g) { g.hidden = (g.dataset.for === 'fights') !== fights; });
+    $('#lb-form').hidden = fights; $('#lb-fhint').hidden = !fights;
     list.innerHTML = '<li class="lb-empty">Loading the board…</li>'; note.textContent = '';
     var r;
     try { r = await api('/api/leaderboard?by=' + cat + (fresh ? '&t=' + Date.now() : '')); }
     catch (e) { if (my === LB.seq) list.innerHTML = '<li class="lb-empty">' + esc(MESSAGES[e.code] || MESSAGES.store_error) + '</li>'; return; }
     if (my !== LB.seq) return;
-    if (!r.rows.length) { list.innerHTML = '<li class="lb-empty">Nobody on this one yet. Wrap a year and it lands here.</li>'; return; }
+    if (!r.rows.length) { list.innerHTML = '<li class="lb-empty">' + (fights ? 'No fights on the board yet. Start one on the Battle page.' : 'Nobody on this one yet. Wrap a year and it lands here.') + '</li>'; return; }
     list.innerHTML = r.rows.map(function (e) {
       var name = e.u ? '@' + e.u : short(e.w), letter = (e.u || e.w || '?').slice(0, 1).toUpperCase();
       var ava = '<span class="ava"><span>' + esc(letter) + '</span>' + (e.a && /^https:\/\//.test(e.a) ? '<img src="' + esc(e.a) + '" alt="" referrerpolicy="no-referrer" loading="lazy">' : '') + '</span>';
@@ -1502,7 +1758,7 @@
         '<span class="lb-who"><button type="button" data-wrap="' + esc(e.u || e.w) + '" aria-label="Open ' + esc(name) + '’s year">' + esc(name) + '</button><small>' + esc(lbDetail(cat, e)) + '</small></span>' +
         '<span class="lb-val' + (neg ? ' neg' : '') + '">' + esc(lbValue(cat, e.value)) + '</span></li>';
     }).join('');
-    note.textContent = (cat === 'win' ? 'Wallets with ' + r.winMin + ' or more finished coins. ' : '') + plural(r.count, 'wallet') + ' on this list.';
+    note.textContent = (cat === 'win' ? 'Wallets with ' + r.winMin + ' or more finished coins. ' : cat === 'frate' ? 'Wallets with ' + r.fightMin + ' or more fights. ' : '') + plural(r.count, 'wallet') + ' on this list.';
   }
   // "In at #3 of 1,204 for best year, and #12 for biggest win."
   function rankLine(ranks, counts) {
@@ -1515,26 +1771,31 @@
     return api('/api/rank', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: user }) });
   }
   // Every wrapped wallet goes on the board by itself, once the site says the board is on.
+  // Returns a promise of where it landed (null when the board is off).
   function autoRank(W) {
-    if (!W || !W.wallet || W.rank) return;
-    siteConfig.then(function (c) {
-      if (!c || !c.leaderboard || c.paused || W.rank) return;
+    if (!W || !W.wallet) return Promise.resolve(null);
+    if (!W.rankP) W.rankP = siteConfig.then(function (c) {
+      if (!c || !c.leaderboard || c.paused) return null;
       W.rank = { state: 'busy' }; paintRank(W);
-      rankWallet(W.wallet).then(function (j) { W.rank = { state: 'done', ranks: j.ranks || {}, counts: j.counts || {} }; },
-        function (e) { W.rank = { state: 'error', code: e.code }; }).then(function () { paintRank(W); });
+      return rankWallet(W.wallet).then(function (j) { W.rank = { state: 'done', ranks: j.ranks || {}, counts: j.counts || {} }; },
+        function (e) { W.rank = { state: 'error', code: e.code }; }).then(function () { paintRank(W); return W.rank; });
     });
+    return W.rankP;
   }
   // The line on the last card that says where the wallet landed.
   function paintRank(W) {
-    var slide = host.lastElementChild, el = !story.hidden && st.W === W && slide ? $('[data-rankline]', slide) : null;
-    if (!el) return;
-    var r = W.rank;
-    if (!r || r.state === 'error') { el.hidden = true; return; }
-    el.hidden = false;
-    if (r.state === 'busy') { el.textContent = 'Putting you on the leaderboard…'; return; }
-    el.innerHTML = esc(rankLine(r.ranks, r.counts)) + ' <button type="button" class="lnk" data-board>See the board</button>';
+    var slide = host.lastElementChild;
+    [!story.hidden && st.W === W && slide ? $('[data-rankline]', slide) : null, !recap.hidden && recapW === W ? $('[data-rankline]', recap) : null].forEach(function (el) {
+      if (!el) return;
+      var r = W.rank;
+      if (!r || r.state === 'error') { el.hidden = true; return; }
+      el.hidden = false;
+      if (r.state === 'busy') { el.textContent = 'Putting you on the leaderboard…'; return; }
+      el.innerHTML = esc(rankLine(r.ranks, r.counts)) + ' <button type="button" class="lnk" data-board>See the board</button>';
+    });
   }
   $$('.lb-cats [data-cat]').forEach(function (b) { b.addEventListener('click', function () { loadBoard(b.dataset.cat); }); });
+  $$('[data-kind]').forEach(function (b) { b.addEventListener('click', function () { loadBoard(b.dataset.kind === 'fights' ? 'fwins' : 'pnl'); }); });
   $('#lb-list').addEventListener('click', function (e) {
     var b = e.target.closest('[data-wrap]');
     if (!b) return;
@@ -1610,6 +1871,59 @@
     }
   }
   $('#wrap-form').addEventListener('submit', function (e) { e.preventDefault(); Sound.unlock(); run($('#user').value); });
+  /* ---------- the year on one screen, after the last card ---------- */
+  var recap = $('#recap'), recapW = null;
+  function openRecap(W) {
+    recapW = W;
+    var T = W.totals, up = W.pnl.sol >= 0, bm = W.pnl.bestMonth;
+    var av = W.profile.avatar ? '<img src="' + esc(W.profile.avatar) + '" alt="" referrerpolicy="no-referrer">' : '';
+    var box = function (k, v, sub, cls, fit) { return '<div class="rs' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b' + (fit ? ' data-fit' : '') + '>' + v + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+    $('#recap-body').innerHTML =
+      '<button class="x-btn" type="button" data-rclose aria-label="Close">&times;</button>' +
+      '<div class="rc-top"><div class="avatar"><span style="grid-area:1/1">' + esc((W.profile.username || 'P').slice(0, 1).toUpperCase()) + '</span>' + av + '</div>' +
+        '<div><p class="rc-k">' + esc(handle(W)) + '</p><h2 id="recap-h">Your ' + W.year + ' on pump.fun</h2></div></div>' +
+      '<div class="rc-who">' + icon(W.persona.id) + '<div><b>' + esc(W.persona.name) + '</b><span>' + esc(W.persona.line) + '</span></div></div>' +
+      '<div class="rc-hero">' + box('Net', sol(W.pnl.sol, true), W.pnl.usd != null ? 'about ' + usd(W.pnl.usd, true) : 'realized', up ? 'up' : 'down', true) +
+        box('Win rate', pct(W.win.rate), plural(W.win.closed, 'finished coin'), '', true) + box('Trades', int(T.trades), 'on ' + plural(T.activeDays, 'day'), '', true) + '</div>' +
+      '<div class="rc-chart">' + cumHtml(W, 720, 200) + '</div>' +
+      '<div class="rc-grid">' +
+        box('Coins aped', int(T.coins)) +
+        box('Best trade', W.best ? sol(W.best.pnl, true) : 'none', W.best ? esc(coinName(W.best)) : '') +
+        box('Worst trade', W.worst ? sol(W.worst.pnl) : 'none', W.worst ? esc(coinName(W.worst)) : '') +
+        box('Rugs eaten', int(W.rugs.count), W.rugs.count ? sol(W.rugs.sol) + ' gone' : '') +
+        box('Left on the table', W.fumble ? usd(W.fumble.total) : '$0', W.fumble && W.fumble.coin ? 'mostly ' + esc(coinName(W.fumble.coin)) : '') +
+        box('Most aped', W.aped ? esc(coinName(W.aped)) : 'none', W.aped ? plural(W.aped.trades, 'trade') : '') +
+        box('Usual hold', W.hold.median != null ? dur(W.hold.median) : 'none', W.hold.quick != null ? Math.round(W.hold.quick * 100) + '% sold in 10 min' : '') +
+        box('Best month', bm ? MONTHS[bm.month] : 'none', bm ? sol(bm.sol, true) : '') +
+        box('Fees', sol(T.fees), plural(T.tx, 'transaction')) +
+      '</div>' +
+      '<p class="rank-line" data-rankline hidden></p>' +
+      '<div class="rc-btns"><button class="btn post" type="button" data-post>Post on X</button>' +
+        '<button class="btn ghost" type="button" data-share>Share image</button><button class="btn ghost" type="button" data-battle>Battle a friend</button>' +
+        '<button class="btn ghost" type="button" data-again>Watch again</button><button class="btn ghost" type="button" data-another>Wrap another</button></div>' +
+      '<p class="end-note" data-endnote role="status"></p>';
+    recap.hidden = false; recap.scrollTop = 0; document.body.style.overflow = 'hidden';
+    fitText($('#recap-body'));
+    prepShot(W); paintRank(W);
+    $('[data-rclose]', recap).focus();
+  }
+  function closeRecap() {
+    if (recap.hidden) return;
+    recap.hidden = true; recapW = null;
+    if (story.hidden && share.hidden) document.body.style.overflow = '';
+    Sound.music(false);
+  }
+  recap.addEventListener('click', function (e) {
+    var t = e.target, W = recapW;
+    if (t === recap || t.closest('[data-rclose]')) { closeRecap(); return; }
+    if (!W) return;
+    if (t.closest('[data-post]')) { postOnX(W, $('[data-endnote]', recap)); return; }
+    if (t.closest('[data-share]')) { openShare(W); return; }
+    if (t.closest('[data-battle]')) { challenge(W); return; }
+    if (t.closest('[data-again]')) { closeRecap(); openStory(W); return; }
+    if (t.closest('[data-another]')) { closeRecap(); wrapAnother(); return; }
+    if (t.closest('[data-board]')) { closeRecap(); location.hash = '#top'; }
+  });
   // From the last card: back to the box, empty, ready for the next wallet.
   function wrapAnother() {
     closeStory();
@@ -1618,7 +1932,7 @@
     input.focus(); input.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
   }
 
-  $('#battle-form').addEventListener('submit', function (e) { e.preventDefault(); Sound.unlock(); fight($('#b1').value, $('#b2').value); });
+  $('#battle-form').addEventListener('submit', function (e) { e.preventDefault(); Sound.unlock(); var sides = battleSides(); fight(sides[0], sides[1]); });
 
   // The pack opens the year for whatever is typed in; with nothing typed it points at the box.
   $('#pack-btn').addEventListener('click', function () {
@@ -1678,8 +1992,12 @@
   if (pa && pb && location.hash !== '#battle') setUrl(location.search);
   route();
   if (pa && pb) {
-    $('#b1').value = pa.slice(0, 120); $('#b2').value = pb.slice(0, 120);
-    fight(pa, pb);
+    var la = pa.split(',').map(function (v) { return v.trim().slice(0, 120); }).filter(Boolean).slice(0, 4);
+    var lb = pb.split(',').map(function (v) { return v.trim().slice(0, 120); }).filter(Boolean).slice(0, 4);
+    var size = Math.max(1, Math.min(la.length, lb.length));
+    setBattleSize(size);
+    for (var k = 0; k < size; k++) { battleField(0, k).value = la[k]; battleField(1, k).value = lb[k]; }
+    fight(la.slice(0, size), lb.slice(0, size));
   } else if (u) { $('#user').value = u.slice(0, 120); run(u); }
 
   window.PW = { openStory: openStory, openShare: openShare, showVersus: showVersus, drawCard: drawCard, drawFight: drawFight, scoreFight: scoreFight, fight: fight, go: go, plan: plan, said: said, Sound: Sound };
