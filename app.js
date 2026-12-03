@@ -124,7 +124,7 @@
       var out = { items: [], partial: false }, next = '';
       for (;;) {
         var r = await gate(function () {
-          return patient('/api/trades?v=2&wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (mode ? '&mode=' + mode : '') + (next ? '&token=' + encodeURIComponent(next) : ''), token);
+          return patient('/api/trades?v=3&wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (mode ? '&mode=' + mode : '') + (next ? '&token=' + encodeURIComponent(next) : ''), token);
         });
         out.items = out.items.concat(r.items);
         scanned += r.scanned;

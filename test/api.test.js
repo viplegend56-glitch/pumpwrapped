@@ -31,6 +31,9 @@ global.fetch = async (url, opts) => {
   if (opts && opts.method === 'POST' && /helius-rpc\.com\/\?api-key=/.test(url)) {
     const body = JSON.parse(opts.body); rpcCalls.push(body);
     if (global.__fastOff) return json({ jsonrpc: '2.0', id: 'pw', error: { code: -32601, message: 'Method not found' } });
+    // what the real Helius does: the token-move filter is refused unless the blocks are finalized
+    if (body.params[1].filters.tokenTransfer && (body.params[1].commitment !== 'finalized' || global.__noFilter))
+      return json({ jsonrpc: '2.0', id: 'pw', error: { code: -32602, message: 'Invalid params: tokenTransfer filter requires finalized commitment' } });
     const o = body.params[1];
     if (!o.paginationToken) return json({ jsonrpc: '2.0', id: 'pw', result: { data: [rawBuy(1, T - 10), rawBuy(2, T - 20), Object.assign(rawBuy(3, T - 30), { meta: Object.assign({}, rawBuy(3, 0).meta, { err: { InstructionError: [0, 'Custom'] } }) })], paginationToken: '1000:7' } });
     return json({ jsonrpc: '2.0', id: 'pw', result: { data: [rawBuy(4, T - 40)], paginationToken: null } });
@@ -244,6 +247,22 @@ test('trades (the fast way): one page of a time window, reduced to the same reco
   assert.equal(two.body.items.length, 1);
   assert.equal((await call(trades, { query: { wallet: WALLET, token: 'nope' } })).status, 400);
   assert.equal((await call(trades, { query: { wallet: 'x' } })).status, 400);
+});
+
+test('trades: the token-move filter is asked for on finalized blocks, and a refusal of it falls back to reading everything', async () => {
+  const trades = require('../api/trades');
+  const from = Math.floor(Date.UTC(2026, 4, 1) / 1000), to = Math.floor(Date.UTC(2026, 5, 1) / 1000);
+  let n = rpcCalls.length;
+  assert.equal((await call(trades, { query: { wallet: WALLET, from: String(from), to: String(to) } })).status, 200);
+  assert.equal(rpcCalls.length, n + 1);
+  assert.equal(rpcCalls[n].params[1].commitment, 'finalized');
+  global.__noFilter = true; n = rpcCalls.length;
+  const r = await call(trades, { query: { wallet: WALLET, from: String(from), to: String(to) } });
+  global.__noFilter = false;
+  assert.equal(r.status, 200);
+  assert.ok(r.body.items.length > 0);
+  assert.equal(rpcCalls.length, n + 2);                                  // asked with the filter, then without
+  assert.equal('tokenTransfer' in rpcCalls[n + 1].params[1].filters, false);
 });
 
 test('trades: a key that can\u2019t use the fast way gets a clear "use the other way" answer', async () => {
