@@ -235,7 +235,10 @@ test('trades (the fast way): one page of a time window, reduced to the same reco
   assert.deepEqual(sent.params[1].filters.blockTime, { gte: from, lt: to });
   assert.equal(sent.params[1].limit, 1000);
   assert.equal(sent.params[1].transactionDetails, 'full');
-  assert.match(r.headers['cache-control'], /s-maxage=86400/);           // a finished window is cached
+  assert.deepEqual(sent.params[1].filters.tokenTransfer, {});           // only transactions that move the wallet's tokens
+  await call(trades, { query: { wallet: WALLET, from: String(from), to: String(to), mode: 'all' } });
+  assert.equal('tokenTransfer' in rpcCalls[rpcCalls.length - 1].params[1].filters, false);
+  assert.match(r.headers['cache-control'], /s-maxage=2592000/);         // a finished window is kept for 30 days
   const two = await call(trades, { query: { wallet: WALLET, from: String(from), to: String(to), token: '1000:7' } });
   assert.equal(two.body.done, true);
   assert.equal(two.body.items.length, 1);

@@ -93,11 +93,17 @@ The site explains every number under **How we count**. In short: realized profit
 
 ## Cost and speed
 
-A wallet is read the fast way first: Helius's `getTransactionsForAddress`, up to 1,000 transactions per call, at 10 credits per 100 transactions. The page asks for the year as twelve months, and cuts a busy month into four stretches read side by side (six calls at once at most), so a 20,000-transaction wallet is about 25 calls and 2,000 credits, and takes seconds. An empty wallet costs about 120 credits (twelve empty months at the 10-credit minimum).
+A wallet is read the fast way first: Helius's `getTransactionsForAddress`, up to 1,000 transactions per call, at 10 credits per 100 transactions. It asks only for transactions in which the wallet sent or received a token. A well-known wallet is named in tens of thousands of other people's transactions and gets dusted with spam, and without that filter those bury the trades. (If that finds no trades at all, the page looks once more at everything before saying the wallet is empty.) The page asks for the year as twelve months, and cuts a busy month into four stretches read side by side (six calls at once at most), so a 20,000-transaction wallet is about 25 calls and 2,000 credits, and takes seconds. An empty wallet costs about 120 credits (twelve empty months at the 10-credit minimum).
 
 If the Helius key can't use that method, the page falls back by itself to the old way: the Enhanced Transactions API, 100 transactions per request at 100 credits each, one page after another. The same 20,000-transaction wallet is then 200 requests and 20,000 credits. `/api/health?check=1` on your Vercel link shows which one you're getting: `"fastReading":"works"`.
 
-`maxTx` caps the worst case either way, months that have ended are cached, and a finished wrap is kept in the visitor's browser for six hours, so reopening it or using it in a battle costs nothing.
+What keeps the bill down:
+
+- **Nothing is read twice.** Every request covers a fixed stretch (a month, or a day for the current month), and Vercel's CDN keeps the answer for a finished stretch for 30 days. The second person to wrap the same wallet, or the same person a week later, spends credits only on today.
+- **Only the wallet's own token moves are read**, not the spam around it.
+- **`maxTx`** (60,000) is the most one wallet can cost: about 6,000 credits. Lower it in `index.html` to cap that harder.
+- **`ALLOWED_ORIGINS`** (see above) stops other websites from spending your credits.
+- A finished wrap is kept in the visitor's browser for six hours, so reopening it or using it in a battle costs nothing.
 
 ## On your own computer
 

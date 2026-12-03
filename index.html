@@ -30,7 +30,7 @@ window.PW_CONFIG = {
   site: 'https://pumpwrapped.site',   // your domain, used in the share text
   xUrl: '',            // your X profile link; leave empty to hide the link
   coin: { ca: '', symbol: '' },   // paste your contract address to show the coin block
-  maxTx: 60000,        // stop reading a wallet after this many transactions
+  maxTx: 60000,        // stop reading a wallet after this many transactions (most of the Helius cost of one big wallet)
   maxCoins: 600,       // coins to price per wallet, biggest positions first
   api: 'https://pumpwrapped-rho.vercel.app'   // your Vercel link, as Vercel shows it under Domains
 };
@@ -644,7 +644,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
 </div>
 
 <!-- The ?v= number changes with every release, so browsers fetch the new scripts straight away. -->
-<script src="engine.js?v=1.3.0"></script>
-<script src="app.js?v=1.3.0"></script>
+<script src="engine.js?v=1.5.0"></script>
+<script src="app.js?v=1.5.0"></script>
 </body>
 </html>

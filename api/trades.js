@@ -1,5 +1,5 @@
 'use strict';
-// GET /api/trades?wallet=<address>&from=<unix>&to=<unix>&token=<page token>
+// GET /api/trades?wallet=<address>&from=<unix>&to=<unix>&token=<page token>&mode=<moves|all>
 // The fast, cheap way to read a wallet: one page (up to 1,000 transactions) of a time window,
 // boiled down to the same compact records /api/txs returns. The browser asks for the year as
 // twelve months, a few at a time, and follows `next` inside each month.
@@ -21,17 +21,20 @@ module.exports = async function handler(req, res) {
   const start = Math.floor(Date.UTC(YEAR, 0, 1) / 1000), end = Math.floor(Date.UTC(YEAR + 1, 0, 1) / 1000);
   const from = Math.max(start, Math.floor(Number(q.from)) || start);
   const to = Math.min(end, Math.floor(Number(q.to)) || end);
+  const mode = q.mode === 'all' ? 'all' : 'moves';      // moves = only transactions that move the wallet's tokens
   if (!WALLET_RE.test(wallet) || (token && !TOKEN_RE.test(token)) || !(to > from)) return send(res, 400, { error: 'bad_input' });
 
   const key = cleanKey(process.env.HELIUS_API_KEY);
   if (!key) return send(res, 500, { error: 'no_helius_key' });
 
-  const page = await fetchTrades(wallet, { from, to, token, key, limit: PER_CALL });
+  const page = await fetchTrades(wallet, { from, to, token, key, limit: PER_CALL, mode });
   if (page.unavailable) return send(res, 501, { error: 'trades_unavailable', detail: page.detail });
   if (page.error) return send(res, page.error === 'helius_busy' ? 429 : 502, { error: page.error, detail: page.detail });
 
-  // A window that has already ended never changes, so its pages can sit in the CDN.
+  // A window that has already ended never changes, so its pages sit in the CDN for 30 days and
+  // the next person to wrap the same wallet spends no Helius credits on them. (The page sends a
+  // ?v= number; raising it there makes every address new, if how transactions are read changes.)
   const closed = to <= Math.floor(Date.now() / 1000) - 600;
   send(res, 200, { year: YEAR, items: page.items, scanned: page.scanned, next: page.next, tail: page.tail, done: !page.next },
-    closed ? 's-maxage=86400, stale-while-revalidate=604800' : 's-maxage=120');
+    closed ? 'public, max-age=300, s-maxage=2592000' : 'public, max-age=60, s-maxage=120');
 };

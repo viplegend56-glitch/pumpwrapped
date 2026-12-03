@@ -97,11 +97,18 @@
   // wallet doesn't wait on one long queue. At most six calls run at once. A tenth of the Helius
   // credits of the slow way.
   var fastOff = false;
-  async function readFast(wallet, progress, token) {
-    var now = Math.floor(Date.now() / 1000), months = [];
+  async function readFast(wallet, progress, token, mode) {
+    // Every stretch starts and ends on a fixed boundary (a month, or midnight UTC), so the same
+    // wallet asked for twice makes the same requests, and the server's answers to them are kept
+    // by the CDN: a finished stretch for 30 days, today's for two minutes. A repeat wrap of the
+    // same wallet, by anyone, then costs no Helius credits except for today.
+    var now = Math.floor(Date.now() / 1000), today = Math.floor(now / 86400) * 86400, months = [];
     for (var m = 11; m >= 0; m--) {
       var from = Date.UTC(C.year, m, 1) / 1000, to = Date.UTC(C.year, m + 1, 1) / 1000;
-      if (from <= now) months.push({ from: from, to: Math.min(to, now + 60) });
+      if (from > now) continue;
+      if (to <= today) { months.push({ from: from, to: to }); continue; }
+      months.push({ from: Math.max(from, today), to: Math.min(to, today + 86400) });   // today
+      if (today > from) months.push({ from: from, to: today });                       // this month up to last midnight
     }
     var items = [], scanned = 0, capped = false;
     var running = 0, waiting = [];
@@ -117,7 +124,7 @@
       var out = { items: [], partial: false }, next = '';
       for (;;) {
         var r = await gate(function () {
-          return patient('/api/trades?wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (next ? '&token=' + encodeURIComponent(next) : ''), token);
+          return patient('/api/trades?v=2&wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (mode ? '&mode=' + mode : '') + (next ? '&token=' + encodeURIComponent(next) : ''), token);
         });
         out.items = out.items.concat(r.items);
         scanned += r.scanned;
@@ -160,7 +167,7 @@
       before = page.next;
       if (scanned >= C.maxTx) { capped = true; break; }
     }
-    return { items: items, scanned: scanned, capped: capped };
+    return { items: items, scanned: scanned, capped: capped, slow: true };
   }
 
   // Username -> wallet -> transactions -> prices -> finished wrap.
@@ -181,6 +188,13 @@
     var items = read.items, scanned = read.scanned, capped = read.capped;
 
     var agg = E.aggregate(items, { year: C.year });
+    // The fast way asks only for transactions that move the wallet's tokens. If that finds no
+    // trades at all, look once more at everything before saying the wallet is empty.
+    if (!(agg.totals.buys + agg.totals.sells) && !fastOff && !read.slow) {
+      read = await readFast(profile.wallet, progress, token, 'all');
+      items = read.items; scanned = read.scanned; capped = read.capped;
+      agg = E.aggregate(items, { year: C.year });
+    }
     if (!(agg.totals.buys + agg.totals.sells)) throw fail('empty');
 
     progress({ count: scanned, stage: 'Pricing ' + plural(agg.positions.length, 'coin') });
