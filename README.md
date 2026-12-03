@@ -17,6 +17,7 @@ Keep every file where it is.
 | `engine.js` | The maths that turns a wallet's trades into the wrap |
 | `api/profile.js`, `api/trades.js`, `api/txs.js`, `api/tokens.js` | The server on Vercel: the pump.fun profile, the year's transactions (`trades` is the fast way, `txs` the fallback), and prices |
 | `lib/` | Shared server code for the `api` folder |
+| `api/sol.js` | `/api/sol`: what SOL cost on each day of the year, for trades made in dollars |
 | `api/health.js` | Opens as `/api/health` on your Vercel link: shows the server is running and whether the Helius key is set |
 | `logo.svg`, `icon.svg`, `icon.png` | The logo: on its own, and on a dark tile (the browser tab icon; `icon.png` is 512 px, for your X profile picture) |
 | `og.png` | The picture X and Discord show when someone posts the site's link |
@@ -74,6 +75,7 @@ To update the site later, upload the changed files the same way. GitHub Pages an
 | `xUrl` | Shows an X link in the top bar when set |
 | `coin.ca`, `coin.symbol` | Paste a contract address to show the coin block with **Copy CA** and **Buy on pump.fun** |
 | `maxTx`, `maxCoins` | How much of a very active wallet to read and price |
+| `reader` | `'moves'` reads every transaction that moves the wallet's tokens. `'out'` reads only the ones where the wallet sent something, which leaves out airdrop spam. Keep `'moves'` until `'out'` has been checked on a real wallet (see **Cost and speed**) |
 
 Share links work as `https://pumpwrapped.site/?u=username`. `https://pumpwrapped.site/#battle` opens the Battle page, and `https://pumpwrapped.site/?a=one&b=two#battle` runs that fight straight away (the address bar shows this link after every fight).
 
@@ -84,6 +86,7 @@ The address in `og:image` and `og:url` near the top of `index.html` is `https://
 - **The Solana chain, through Helius:** every transaction this year that touched the wallet or changed one of its token balances. Trades, profit and loss, win rate, rugs, hold times, fees and the calendar all come from here.
 - **pump.fun:** username to wallet, the profile picture and followers, coins launched, today's portfolio value, and each coin's price history for **Left on the table**. On 2 December 2026 pump.fun's API refused the username lookup when it came from Vercel's servers (it answers a browser, but only on its own site), while the rest answered. So the server has a second way: it reads the public profile page (`pump.fun/profile/NAME`), which carries the same record. `/api/health?lookup=NAME` on your Vercel link shows what each way answered (`403` = refused) and whether it found the wallet. If every way is refused, the site still works from a wallet address, and the error for a username links to that profile on pump.fun, where the address is. These are the addresses pump.fun's own site uses. They were checked against the live site on 2 December 2026 and answer without a login, but they're undocumented and can change. If the username lookup breaks, wallet addresses still work. `/api/profile?user=NAME&raw=1` on your Vercel link shows exactly what pump.fun sent back.
 - **DexScreener:** current market caps and the SOL price.
+- **Kraken (Coinbase if Kraken doesn't answer):** what SOL cost on each day of the year, with no key. A coin bought or sold for dollars (USDC, USDT, USD1) is counted in SOL at that day's price. If neither answers, those trades are left out and everything else still works.
 
 pump.fun answers some requests only for its own site (checked 2 December 2026): the list of a user's callouts, follower lists, and its own per-coin positions. The wrap works profit out from the chain instead. There's no "top 0.01% of traders" ranking either: that needs every trader's numbers, which only pump.fun has.
 
@@ -99,8 +102,10 @@ If the Helius key can't use that method, the page falls back by itself to the ol
 
 What keeps the bill down:
 
-- **Nothing is read twice.** Every request covers a fixed stretch (a month, or a day for the current month), and Vercel's CDN keeps the answer for a finished stretch for 30 days. The second person to wrap the same wallet, or the same person a week later, spends credits only on today.
-- **Only the wallet's own token moves are read**, not the spam around it.
+- **Small wallets take three calls.** Today, this month so far, and the rest of the year go out together; only a wallet with more than 1,000 transactions before this month gets read month by month.
+- **Nothing is read twice.** Every request covers a fixed stretch (the year up to this month, a month, or a day), and Vercel's CDN keeps the answer for a finished stretch for 30 days. The second person to wrap the same wallet, or the same person a week later, spends credits only on today.
+- **Only the wallet's own token moves are read**, not other people's transactions that name it.
+- **`reader: 'out'`** goes further and skips airdrops too. On one well-known wallet two thirds of everything read was spam coins being sent to it. To check it before switching: open the site with `?reader=out` added to a wallet link (for example `https://pumpwrapped.site/?u=WALLET&reader=out`) and compare the trade count with the same link without it. Same trades, fewer transactions read: set `reader: 'out'` in `index.html`. Fewer trades: leave it on `'moves'`.
 - **`maxTx`** (60,000) is the most one wallet can cost: about 6,000 credits. Lower it in `index.html` to cap that harder.
 - **`ALLOWED_ORIGINS`** (see above) stops other websites from spending your credits.
 - A finished wrap is kept in the visitor's browser for six hours, so reopening it or using it in a battle costs nothing.
@@ -109,7 +114,7 @@ What keeps the bill down:
 
 ```
 HELIUS_API_KEY=your_key node test/local.js  # http://localhost:3000
-npm test                                    # 28 tests
+npm test                                    # 32 tests
 ```
 
 On your own computer the page calls the local server by itself, whatever the `api` setting says.

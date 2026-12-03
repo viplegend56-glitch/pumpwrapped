@@ -23,6 +23,7 @@ module.exports = async function handler(req, res) {
     body.heliusSays = await checkKey(key).catch(() => null);   // "works", or the status Helius answered with (401 = key rejected)
     body.heliusWorks = !!body.heliusSays && Object.values(body.heliusSays).includes('works');
     body.fastReading = await checkFast(key).catch(() => 'no answer');    // "works" = wallets are read the fast, cheap way
+    body.fastReadingOut = await checkFast(key, 'out').catch(() => 'no answer');   // the stricter spam filter (reader: 'out')
   }
   if (req.query && req.query.lookup) body.lookup = await pump.lookupReport(String(req.query.lookup).slice(0, 120)).catch(() => null);
   send(res, 200, body);

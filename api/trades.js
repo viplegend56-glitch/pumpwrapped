@@ -1,5 +1,5 @@
 'use strict';
-// GET /api/trades?wallet=<address>&from=<unix>&to=<unix>&token=<page token>&mode=<moves|all>
+// GET /api/trades?wallet=<address>&from=<unix>&to=<unix>&token=<page token>&mode=<moves|out|all>
 // The fast, cheap way to read a wallet: one page (up to 1,000 transactions) of a time window,
 // boiled down to the same compact records /api/txs returns. The browser asks for the year as
 // twelve months, a few at a time, and follows `next` inside each month.
@@ -21,7 +21,8 @@ module.exports = async function handler(req, res) {
   const start = Math.floor(Date.UTC(YEAR, 0, 1) / 1000), end = Math.floor(Date.UTC(YEAR + 1, 0, 1) / 1000);
   const from = Math.max(start, Math.floor(Number(q.from)) || start);
   const to = Math.min(end, Math.floor(Number(q.to)) || end);
-  const mode = q.mode === 'all' ? 'all' : 'moves';      // moves = only transactions that move the wallet's tokens
+  // moves = only transactions that move the wallet's tokens; out = only those where it sent something
+  const mode = q.mode === 'all' || q.mode === 'out' ? q.mode : 'moves';
   if (!WALLET_RE.test(wallet) || (token && !TOKEN_RE.test(token)) || !(to > from)) return send(res, 400, { error: 'bad_input' });
 
   const key = cleanKey(process.env.HELIUS_API_KEY);

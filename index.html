@@ -32,6 +32,7 @@ window.PW_CONFIG = {
   coin: { ca: '', symbol: '' },   // paste your contract address to show the coin block
   maxTx: 60000,        // stop reading a wallet after this many transactions (most of the Helius cost of one big wallet)
   maxCoins: 600,       // coins to price per wallet, biggest positions first
+  reader: 'moves',     // 'moves' = read every transaction that moves the wallet's tokens. 'out' = only the ones where the wallet sent something (skips airdrop spam; switch only once it has been checked, see README)
   api: 'https://pumpwrapped-rho.vercel.app'   // your Vercel link, as Vercel shows it under Domains
 };
 </script>
@@ -558,7 +559,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
   <div class="inner">
     <h2>How we count</h2>
     <div class="faq">
-      <details><summary>What counts as a trade?</summary><p>Swapping SOL for one coin, or one coin back to SOL, during <span data-year>2026</span>. Transfers, airdrops and stablecoin swaps don’t count.</p></details>
+      <details><summary>What counts as a trade?</summary><p>Buying one coin with SOL or a dollar stablecoin (USDC, USDT, USD1), or selling it back, during <span data-year>2026</span>. Dollar trades are counted in SOL at that day’s SOL price. Transfers, airdrops and coin-for-coin swaps don’t count.</p></details>
       <details><summary>How is profit worked out?</summary><p>Realized only, fees included. Bags you still hold don’t count unless the coin is dead. Dollar figures use today’s SOL price.</p></details>
       <details><summary>What’s a rug?</summary><p>A coin you lost 80% or more on that’s now worth under $15K.</p></details>
       <details><summary>What’s left on the table?</summary><p>What the coins you sold went on to be worth at their top, minus what you got for them. We check your 24 likeliest coins, so it’s a minimum.</p></details>
@@ -644,7 +645,7 @@ body[data-view=battle] footer{border-top:2px solid rgba(255,255,255,.08)}
 </div>
 
 <!-- The ?v= number changes with every release, so browsers fetch the new scripts straight away. -->
-<script src="engine.js?v=1.5.1"></script>
-<script src="app.js?v=1.5.1"></script>
+<script src="engine.js?v=1.6.0"></script>
+<script src="app.js?v=1.6.0"></script>
 </body>
 </html>

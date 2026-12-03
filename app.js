@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var C = Object.assign({ year: 2026, brand: 'Pump Wrapped', site: '', xUrl: '', coin: { ca: '', symbol: '' }, maxTx: 60000, maxCoins: 600, api: '' }, window.PW_CONFIG || {});
+  var C = Object.assign({ year: 2026, brand: 'Pump Wrapped', site: '', xUrl: '', coin: { ca: '', symbol: '' }, maxTx: 60000, maxCoins: 600, api: '', reader: 'moves' }, window.PW_CONFIG || {});
   var E = window.PWEngine;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -13,6 +13,11 @@
   var API = String(C.api || '').trim().replace(/\/+$/, '');
   if (API && !/^https?:\/\//i.test(API)) API = 'https://' + API;
   if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /\.vercel\.app$/.test(location.hostname)) API = '';
+  // Which transactions to ask Helius for: 'moves' (the wallet sent or received a token) or 'out'
+  // (the wallet sent something: fewer transactions, no airdrop spam). ?reader=out on the address
+  // tries one without changing the setting; a wrap read that way is not kept in the browser.
+  var readerTry = (/[?&]reader=(moves|out|all)\b/.exec(location.search) || [])[1] || '';
+  var READER = readerTry || (/^(moves|out|all)$/.test(C.reader) ? C.reader : 'moves');
 
   /* ---------- formatting ---------- */
   var nf = new Intl.NumberFormat('en-US');
@@ -76,9 +81,10 @@
 
   var cacheKey = function (wallet) { return 'pw:' + C.year + ':' + wallet; };
   function cacheGet(wallet) {
-    try { var v = JSON.parse(localStorage.getItem(cacheKey(wallet))); return v && v.v === 1 && Date.now() - v.at < 6 * 3600e3 ? v.W : null; } catch (_) { return null; }
+    if (readerTry) return null;
+    try { var v = JSON.parse(localStorage.getItem(cacheKey(wallet))); return v && v.v === 2 && Date.now() - v.at < 6 * 3600e3 ? v.W : null; } catch (_) { return null; }
   }
-  function cacheSet(W) { try { localStorage.setItem(cacheKey(W.wallet), JSON.stringify({ v: 1, at: Date.now(), W: W })); } catch (_) {} }
+  function cacheSet(W) { if (readerTry) return; try { localStorage.setItem(cacheKey(W.wallet), JSON.stringify({ v: 2, at: Date.now(), W: W })); } catch (_) {} }
 
   // One API call, retried a few times when Helius is busy.
   async function patient(path, token) {
@@ -92,24 +98,36 @@
     }
   }
 
-  // The fast way: the year as twelve months, newest first, 1,000 transactions per call. A month
-  // with more than one page is cut into four stretches that are read side by side, so a busy
-  // wallet doesn't wait on one long queue. At most six calls run at once. A tenth of the Helius
-  // credits of the slow way.
+  // The fast way: 1,000 transactions per call, a tenth of the Helius credits of the slow way.
+  // Three calls go out together: today, this month up to last midnight, and the rest of the year.
+  // Most wallets fit in those three and are done. A wallet with more than 1,000 transactions
+  // before this month gets the older months read side by side, six calls at a time, and a busy
+  // month is cut into four stretches so it doesn't wait on one long queue.
+  // Every stretch starts and ends on a fixed boundary (the year, a month, midnight UTC), so the
+  // same wallet asked for twice makes the same requests, and the server's answers to them are
+  // kept by the CDN: a finished stretch for 30 days, today's for two minutes. A repeat wrap of
+  // the same wallet, by anyone, then costs no Helius credits except for today.
   var fastOff = false;
   async function readFast(wallet, progress, token, mode) {
-    // Every stretch starts and ends on a fixed boundary (a month, or midnight UTC), so the same
-    // wallet asked for twice makes the same requests, and the server's answers to them are kept
-    // by the CDN: a finished stretch for 30 days, today's for two minutes. A repeat wrap of the
-    // same wallet, by anyone, then costs no Helius credits except for today.
-    var now = Math.floor(Date.now() / 1000), today = Math.floor(now / 86400) * 86400, months = [];
-    for (var m = 11; m >= 0; m--) {
-      var from = Date.UTC(C.year, m, 1) / 1000, to = Date.UTC(C.year, m + 1, 1) / 1000;
-      if (from > now) continue;
-      if (to <= today) { months.push({ from: from, to: to }); continue; }
-      months.push({ from: Math.max(from, today), to: Math.min(to, today + 86400) });   // today
-      if (today > from) months.push({ from: from, to: today });                       // this month up to last midnight
+    var now = Math.floor(Date.now() / 1000), today = Math.floor(now / 86400) * 86400;
+    var yStart = Date.UTC(C.year, 0, 1) / 1000, yEnd = Date.UTC(C.year + 1, 0, 1) / 1000;
+    var lead = [], head = null;                                    // newest stretches, and everything before them
+    if (now >= yEnd) head = { from: yStart, to: yEnd };
+    else if (now >= yStart) {
+      var mStart = Date.UTC(C.year, new Date(now * 1000).getUTCMonth(), 1) / 1000;
+      lead.push({ from: today, to: Math.min(yEnd, today + 86400) });           // today
+      if (today > mStart) lead.push({ from: mStart, to: today });              // this month up to last midnight
+      if (mStart > yStart) head = { from: yStart, to: mStart };                // the year before this month
     }
+    // The months that end at or before `tail` (a time inside the year), newest first.
+    var monthsUpTo = function (tail) {
+      var out = [], end = tail + 1;
+      for (var m = 11; m >= 0; m--) {
+        var from = Date.UTC(C.year, m, 1) / 1000, to = Date.UTC(C.year, m + 1, 1) / 1000;
+        if (from < end) out.push({ from: from, to: Math.min(to, end) });
+      }
+      return out;
+    };
     var items = [], scanned = 0, capped = false;
     var running = 0, waiting = [];
     var gate = function (job) {                                    // at most six calls in flight
@@ -119,16 +137,20 @@
       });
     };
     var full = function () { return scanned >= C.maxTx; };
+    var page = async function (w, next) {                          // one call: up to 1,000 transactions of a stretch
+      var r = await gate(function () {
+        return patient('/api/trades?v=4&wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (mode && mode !== 'moves' ? '&mode=' + mode : '') + (next ? '&token=' + encodeURIComponent(next) : ''), token);
+      });
+      scanned += r.scanned;
+      progress({ count: scanned, stage: 'Reading the chain' });
+      return r;
+    };
     // One stretch of time, newest first. -> { items, partial } (partial = stopped at the read limit)
     var readSpan = async function (w, depth) {
       var out = { items: [], partial: false }, next = '';
       for (;;) {
-        var r = await gate(function () {
-          return patient('/api/trades?v=3&wallet=' + wallet + '&from=' + w.from + '&to=' + w.to + (mode ? '&mode=' + mode : '') + (next ? '&token=' + encodeURIComponent(next) : ''), token);
-        });
+        var r = await page(w, next);
         out.items = out.items.concat(r.items);
-        scanned += r.scanned;
-        progress({ count: scanned, stage: 'Reading the chain' });
         if (r.done || !r.next) return out;
         if (full()) { out.partial = true; return out; }
         // More to come. Split what's left of the stretch in four and read the parts together.
@@ -142,15 +164,26 @@
         next = r.next;
       }
     };
-    progress({ stage: 'Reading the chain' });
-    for (var i = 0; i < months.length && !capped; i += 4) {
-      var batch = await Promise.all(months.slice(i, i + 4).map(function (w) { return readSpan(w, 0); }));
-      for (var j = 0; j < batch.length; j++) {
-        items = items.concat(batch[j].items);
-        if (batch[j].partial) { capped = true; break; }          // keep no month older than a cut-off one
+    // Read a list of stretches (newest first) six at a time; nothing older than a cut-off one is kept.
+    var readAll = async function (list) {
+      for (var i = 0; i < list.length && !capped; i += 6) {
+        var batch = await Promise.all(list.slice(i, i + 6).map(function (w) { return readSpan(w, 0); }));
+        for (var j = 0; j < batch.length; j++) {
+          items = items.concat(batch[j].items);
+          if (batch[j].partial) { capped = true; break; }
+        }
+        if (full() && i + 6 < list.length) capped = true;
       }
-      if (full() && i + 4 < months.length) capped = true;
-    }
+    };
+    progress({ stage: 'Reading the chain' });
+    var first = (await Promise.all([head ? page(head, '') : null, readAll(lead)]))[0];
+    if (!first || capped) return { items: items, scanned: scanned, capped: capped };
+    items = items.concat(first.items);
+    if (first.done || !first.next) return { items: items, scanned: scanned, capped: false };
+    if (full()) return { items: items, scanned: scanned, capped: true };
+    // More than one page before this month: the first page covered everything down to its oldest
+    // transaction, so read from there back to January, month by month.
+    await readAll(monthsUpTo(first.tail || head.to - 1));
     return { items: items, scanned: scanned, capped: capped };
   }
 
@@ -177,8 +210,11 @@
     var cached = cacheGet(profile.wallet);
     if (cached) return cached;
 
+    // What SOL cost on each day of the year, for coins traded against dollars. Fetched while the
+    // wallet is being read; without it those trades are left out, as they used to be.
+    var solP = api('/api/sol').then(function (r) { return r && Array.isArray(r.days) ? r.days : null; }).catch(function () { return null; });
     var read;
-    try { read = fastOff ? null : await readFast(profile.wallet, progress, token); }
+    try { read = fastOff ? null : await readFast(profile.wallet, progress, token, READER); }
     catch (err) {
       // The server can't read the fast way (older server, or the Helius plan doesn't have it): read the slow way.
       if (err.code !== 'trades_unavailable' && err.code !== 'no_api') throw err;
@@ -187,13 +223,14 @@
     if (!read) read = await readSlow(profile.wallet, progress, token);
     var items = read.items, scanned = read.scanned, capped = read.capped;
 
-    var agg = E.aggregate(items, { year: C.year });
+    var solDay = await solP;
+    var agg = E.aggregate(items, { year: C.year, solDay: solDay });
     // The fast way asks only for transactions that move the wallet's tokens. If that finds no
     // trades at all, look once more at everything before saying the wallet is empty.
-    if (!(agg.totals.buys + agg.totals.sells) && !fastOff && !read.slow) {
+    if (!(agg.totals.buys + agg.totals.sells) && !fastOff && !read.slow && READER !== 'all') {
       read = await readFast(profile.wallet, progress, token, 'all');
       items = read.items; scanned = read.scanned; capped = read.capped;
-      agg = E.aggregate(items, { year: C.year });
+      agg = E.aggregate(items, { year: C.year, solDay: solDay });
     }
     if (!(agg.totals.buys + agg.totals.sells)) throw fail('empty');
 
@@ -211,12 +248,15 @@
       });
     };
     for (var i = 0; i < want.mints.length || i === 0; i += 90) jobs.push({ mints: want.mints.slice(i, i + 90) });
-    for (var j = 0; j < jobs.length; j += 3) {
-      if (token.cancelled) throw fail('cancelled');
-      (await Promise.all(jobs.slice(j, j + 3).map(post))).forEach(merge);
-    }
-    // Second pass: price history for the sold coins most likely to have run after you left.
-    var peaks = E.fumbleWanted(agg, tokens, 24);
+    // Price history for the sold coins most likely to have run after you left. With fewer sold
+    // coins than the limit, every one of them is looked up whatever today's prices are, so that
+    // goes out together with the prices; otherwise the prices decide which coins, in a second pass.
+    var peaks = E.fumbleWanted(agg, {}, 24), together = peaks.length < 24;
+    if (together) for (var q = 0; q < peaks.length; q += 12) jobs.push({ mints: [], peaks: peaks.slice(q, q + 12) });
+    if (token.cancelled) throw fail('cancelled');
+    (await Promise.all(jobs.map(post))).forEach(merge);
+    if (token.cancelled) throw fail('cancelled');
+    peaks = together ? [] : E.fumbleWanted(agg, tokens, 24);
     if (peaks.length) {
       progress({ count: scanned, stage: 'Checking what you sold too early' });
       (await Promise.all([post({ mints: [], peaks: peaks.slice(0, 12) }), peaks.length > 12 ? post({ mints: [], peaks: peaks.slice(12) }) : null])).forEach(merge);

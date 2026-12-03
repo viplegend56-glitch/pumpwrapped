@@ -59,7 +59,16 @@
     var calendar = new Array(nDays).fill(0), dayPnl = new Array(nDays).fill(0);
     var months = [], hours = new Array(24).fill(0);
     for (var m = 0; m < 12; m++) months.push({ trades: 0, realized: 0, spent: 0 });
-    var T = { tx: list.length, fees: 0, failed: 0, buys: 0, sells: 0, spent: 0, got: 0, skipped: 0 };
+    var T = { tx: list.length, fees: 0, failed: 0, buys: 0, sells: 0, spent: 0, got: 0, skipped: 0, stable: 0 };
+    // opts.solDay: dollars per SOL for each day of the year (UTC). With it, a coin bought or sold
+    // for a dollar stablecoin counts as a trade, the dollars turned into SOL at that day's price
+    // (or the nearest earlier day that has one).
+    var solDay = Array.isArray(opts.solDay) ? opts.solDay : null;
+    var priceOn = function (t) {
+      if (!solDay) return null;
+      for (var i = Math.floor((t - start) / 86400), n = 0; i >= 0 && n < 7; i--, n++) if (solDay[i] > 0) return solDay[i];
+      return null;
+    };
 
     for (var j = 0; j < list.length; j++) {
       var r = list[j], fee = r.f || 0, sol = r.l || 0;
@@ -67,7 +76,12 @@
       if (r.e) { T.failed++; continue; }
       var coins = (r.k || []).filter(function (c) { return Math.abs(c[1]) > 1e-9; });
       if (!coins.length) continue;
-      if (r.x || coins.length !== 1) { T.skipped++; continue; }   // only SOL <-> one coin counts as a trade
+      if (coins.length !== 1) { T.skipped++; continue; }          // only money <-> one coin counts as a trade
+      if (r.x) {                                                  // dollars moved: worth this much SOL that day
+        var px = typeof r.u === 'number' ? priceOn(r.t) : null;
+        if (!px) { T.skipped++; continue; }
+        sol += r.u / px; T.stable++;
+      }
       var mint = coins[0][0], d = coins[0][1];
       var p = pos.get(mint); if (!p) { p = newPos(mint); pos.set(mint, p); }
       var w = when(r.t, year, nDays);
@@ -254,7 +268,7 @@
         found: !!profile.found, links: profile.links || null },
       solUsd: solUsd,
       totals: { tx: T.tx, trades: trades, buys: T.buys, sells: T.sells, coins: all.length, activeDays: active,
-        volume: T.spent + T.got, spent: T.spent, got: T.got, fees: T.fees, failed: T.failed, skipped: T.skipped },
+        volume: T.spent + T.got, spent: T.spent, got: T.got, fees: T.fees, failed: T.failed, skipped: T.skipped, stable: T.stable || 0 },
       pnl: { sol: total, usd: solUsd ? total * solUsd : null,
         months: months.map(function (m) { return m.realized; }), monthTrades: months.map(function (m) { return m.trades; }),
         bestDay: bestDay < 0 ? null : { date: dateOf(year, bestDay), sol: dayPnl[bestDay] },

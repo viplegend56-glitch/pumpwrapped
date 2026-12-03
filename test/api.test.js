@@ -38,6 +38,13 @@ global.fetch = async (url, opts) => {
     if (!o.paginationToken) return json({ jsonrpc: '2.0', id: 'pw', result: { data: [rawBuy(1, T - 10), rawBuy(2, T - 20), Object.assign(rawBuy(3, T - 30), { meta: Object.assign({}, rawBuy(3, 0).meta, { err: { InstructionError: [0, 'Custom'] } }) })], paginationToken: '1000:7' } });
     return json({ jsonrpc: '2.0', id: 'pw', result: { data: [rawBuy(4, T - 40)], paginationToken: null } });
   }
+  // SOL price history: Kraken answers with one row per day, Coinbase with [time, low, high, open, close, volume]
+  if (url.includes('api.kraken.com')) {
+    if (global.__noKraken) return json({ error: ['EService:Unavailable'] }, 503);
+    const d0 = Date.UTC(2026, 0, 1) / 1000;
+    return json({ error: [], result: { SOLUSD: [[d0 - 86400, '99', '99', '99', '99', '99', '1', 1], [d0, '120', '130', '110', '125', '124.5', '1', 1], [d0 + 86400, '125', '130', '120', '128', '0.0', '0', 0], [d0 + 5 * 86400, '70', '71', '69', '70.5', '70.25', '1', 1]], last: d0 } });
+  }
+  if (url.includes('api.exchange.coinbase.com')) { const d0 = Date.UTC(2026, 0, 1) / 1000; return json(url.includes('start=2026-01-01') ? [[d0 + 86400, 100, 140, 110, 130, 5], [d0, 100, 140, 120, 124, 5]] : []); }
   if (url.includes('/users/ghost')) return json({ message: 'not found' }, 404);
   if (url.includes('/users/blocked') || url.includes('/profile/blocked')) return json({ message: 'forbidden' }, 403);
   if (url.includes('/users/pageonly')) return json({ message: 'forbidden' }, 403);      // the API refuses, the page answers
@@ -283,4 +290,37 @@ test('reduceRaw: looked-up addresses, wrapped SOL and other people\u2019s balanc
       postTokenBalances: [{ mint: MINT, owner: 'someone', uiTokenAmount: { uiAmountString: '1005' } }, { mint: WSOL, owner: WALLET, uiTokenAmount: { uiAmountString: '0' } }] } };
   assert.deepEqual(reduceRaw(e, WALLET), { s: 'sigX', t: T, l: 0.25, f: 0, k: [[MINT, -1000]] });   // +0.5 SOL, wrapped SOL down 0.25
   assert.equal(reduceRaw({ transaction: { signatures: ['s'], message: { accountKeys: ['other'] } }, meta: { err: null, fee: 5000, preBalances: [1], postBalances: [1] } }, WALLET), null);
+});
+
+test('sol: what SOL cost on each day of the year, from Kraken, or Coinbase when Kraken is down', async () => {
+  const sol = require('../api/sol');
+  const r = await call(sol);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.source, 'kraken');
+  assert.equal(r.body.days.length, 365);
+  assert.deepEqual(r.body.days.slice(0, 7), [124.5, 128, null, null, null, 70.25, null]);   // the day's average; its close when there is none; nothing for a day with no row
+  assert.match(r.headers['cache-control'], /s-maxage=1800/);
+  // a second server instance with Kraken down
+  delete require.cache[require.resolve('../lib/sol')]; delete require.cache[require.resolve('../api/sol')];
+  global.__noKraken = true;
+  const two = await call(require('../api/sol'));
+  global.__noKraken = false;
+  assert.equal(two.body.source, 'coinbase');
+  assert.deepEqual(two.body.days.slice(0, 3), [122, 120, null]);         // halfway between open and close
+});
+
+test('trades: a coin bought with dollars carries the dollar amount, and mode=out asks only for what the wallet sent', async () => {
+  const { reduceRaw } = require('../lib/helius');
+  const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', USD1 = 'USD1ttGY1N17NEEHLmELoaybftRBUSErhqYiQzvEmuB';
+  const bal = (mint, n) => ({ mint, owner: WALLET, uiTokenAmount: { uiAmountString: String(n) } });
+  const e = { blockTime: T, transaction: { signatures: ['sigU'], message: { accountKeys: [WALLET] } },
+    meta: { err: null, fee: 5000, preBalances: [1e9], postBalances: [1e9 - 5000 - 2039280], preTokenBalances: [bal(USDC, 500), bal(USD1, 20)], postTokenBalances: [bal(USDC, 250.5), bal(USD1, 20), bal(MINT, 1000)] } };
+  assert.deepEqual(reduceRaw(e, WALLET), { s: 'sigU', t: T, l: -0.00204428, f: 0.000005, k: [[MINT, 1000]], x: 1, u: -249.5 });
+  const trades = require('../api/trades');
+  const n = rpcCalls.length;
+  const r = await call(trades, { query: { wallet: WALLET, mode: 'out' } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(rpcCalls[n].params[1].filters.tokenTransfer, { direction: 'out' });
+  assert.equal(rpcCalls[n].params[1].commitment, 'finalized');
+  assert.equal(rpcCalls[n].params[1].filters.tokenAccounts, 'balanceChanged');
 });

@@ -68,6 +68,26 @@ test('stablecoin swaps, multi-coin swaps and failed transactions are not trades'
   near(W.totals.fees, 0.002);
 });
 
+test('a coin bought and sold for dollars is a trade, counted in SOL at each day\u2019s SOL price', () => {
+  // 1 March 2026 is day 59 of the year. SOL costs $200 that day and $100 two days later.
+  const solDay = new Array(365).fill(null); solDay[59] = 200; solDay[61] = 100;
+  const usd = (dt, dollars, coins, sol = 0) => Object.assign(tx(dt, sol, coins, 0), { x: 1, u: dollars });
+  const items = [
+    usd(0, -1000, [['A', 500]]),                    // bought for $1,000 = 5 SOL
+    usd(86400 + 10, 600, [['A', -250]]),            // next day has no price: the day before is used, $600 = 3 SOL
+    usd(2 * 86400 + 10, 400, [['A', -250]], 0.5),   // $400 = 4 SOL at $100, plus 0.5 SOL that came with it
+    Object.assign(tx(20, 0, [['B', 10]], 0), { x: 1 }),          // an older record with no dollar amount: left out
+  ];
+  const W = E.finalize(E.aggregate(items, { year: 2026, solDay }), { A: live }, { now: T0 + 3 * 86400, solUsd: 100 });
+  assert.deepEqual([W.totals.buys, W.totals.sells, W.totals.stable, W.totals.skipped], [1, 2, 3, 1]);
+  near(W.totals.spent, 5);
+  near(W.totals.got, 3 + 4.5);
+  near(W.pnl.sol, 7.5 - 5);
+  // without the price list nothing changes from before: dollar trades are left out
+  const old = run(items, { A: live });
+  assert.deepEqual([old.totals.trades, old.totals.skipped, old.totals.stable], [0, 4, 0]);
+});
+
 test('transactions outside the year and duplicates are ignored', () => {
   const a = tx(0, -1, [['A', 1000]], 0);
   const old = { s: 'old', t: Date.UTC(2025, 11, 31) / 1000, l: -5, f: 0, k: [['A', 1]] };
